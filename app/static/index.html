@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA Hybrid Crypto Lab — demo didattica</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>RSA Hybrid Crypto Lab</h1>
+  <p class="sub">Alice e Bob comunicano con crittografia ibrida (RSA + AES-256-GCM).
+     Eve intercetta tutto e prova a rompere RSA offline. Demo didattica.</p>
+</header>
+
+<section class="controls">
+  <div class="ctl">
+    <label>Tipo di chiave</label>
+    <select id="keysize"></select>
+  </div>
+  <div class="ctl">
+    <label>Hardware dell'attaccante</label>
+    <select id="hardware"></select>
+  </div>
+  <div class="ctl">
+    <label>Numero di core / GPU</label>
+    <input type="number" id="workers" min="1" max="1000000" value="4">
+  </div>
+  <div class="ctl ctl-btns">
+    <button id="connect" class="primary">① Genera chiavi &amp; connetti</button>
+    <button id="attack" disabled>② Attacca (Eve)</button>
+    <button id="accelerate" class="ghost" disabled>⏩ Simula (accelerato)</button>
+  </div>
+  <div id="status" class="status">In attesa: scegli una chiave e premi «Genera chiavi &amp; connetti».</div>
+</section>
+
+<main class="grid">
+  <!-- ALICE -->
+  <div class="pane alice">
+    <div class="pane-h"><span class="dot"></span> Alice <small>(mittente)</small></div>
+    <p class="hint">Scrivi qui: il testo viaggia cifrato in tempo reale.</p>
+    <textarea id="aliceText" placeholder="Scrivi un messaggio segreto…" disabled></textarea>
+    <div class="meta" id="aliceMeta">—</div>
+  </div>
+
+  <!-- BOB -->
+  <div class="pane bob">
+    <div class="pane-h"><span class="dot"></span> Bob <small>(destinatario)</small></div>
+    <p class="hint">Riceve i pacchetti e li decifra con la chiave di sessione.</p>
+    <div id="bobText" class="screen"></div>
+    <div class="meta" id="bobMeta">—</div>
+  </div>
+
+  <!-- EVE -->
+  <div class="pane eve">
+    <div class="pane-h"><span class="dot"></span> Eve <small>(attaccante sul filo)</small></div>
+    <p class="hint">Registra tutto. Senza la chiave privata vede solo ciphertext.</p>
+    <div id="eveWire" class="screen wire"></div>
+    <div class="meta" id="eveMeta">pacchetti: 0</div>
+  </div>
+</main>
+
+<!-- PANNELLO ATTACCO -->
+<section id="attackPanel" class="attack-panel hidden">
+  <div class="attack-top">
+    <div>
+      <div class="attack-mode" id="attackMode">—</div>
+      <div class="attack-sub" id="attackSub"></div>
+    </div>
+    <div class="timer-box">
+      <div class="timer-label" id="timerLabel">tempo</div>
+      <div class="timer" id="timer">00:00.000</div>
+    </div>
+  </div>
+  <div class="attack-body">
+    <div class="attack-col">
+      <div class="kv"><span>Costo stimato</span><b id="costYears">—</b></div>
+      <div class="kv"><span>Hardware</span><b id="costHw">—</b></div>
+      <div class="bar"><div id="bar" class="bar-fill"></div></div>
+    </div>
+    <div class="attack-col reveal" id="revealCol">
+      <div class="reveal-h">Risultato</div>
+      <div id="reveal" class="reveal-body">—</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Schema: Bob pubblica <code>(n,e)</code> · Alice incapsula un segreto <code>c = sᵉ mod n</code> ·
+     chiave AES <code>K = SHA-256(s)</code> · dati con AES-256-GCM.
+     Eve rompe RSA fattorizzando <code>n</code>. Stime dei tempi: modello GNFS,
+     ancorato a RSA-768 (2009) e RSA-896 (2026). Numeri didattici, non previsioni.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

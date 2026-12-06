@@ -1,0 +1,7 @@
+services:
+  rsa-lab:
+    build: .
+    container_name: rsa-crypto-lab
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
