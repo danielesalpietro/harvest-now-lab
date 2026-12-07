@@ -76,8 +76,9 @@ Useful environment variables (service `rsa-lab`):
    - Real attacks: the machine running the demo, for example
      «1× RTX 2060 (CUDA-MPQS)» or «CPU · questa macchina (SymPy)».
    - Estimates: pick a system from the [simulated catalog](#the-simulated-systems)
-     (CPUs, GPUs and accelerators, real quantum computers, a hypothetical
-     AI + QC hybrid) and, for CPUs and GPUs, the **number of units**.
+     (CPUs, TOP500 supercomputers, GPUs and accelerators, real quantum
+     computers, a hypothetical AI + QC hybrid) and, for classical systems, the
+     **number of units**.
 3. Press **① Genera chiavi & connetti** → Bob publishes the key, Alice
    encapsulates the secret, the handshake starts.
 4. Type in **Alice**'s box: the text travels encrypted in real time, shows up
@@ -101,6 +102,8 @@ Useful environment variables (service `rsa-lab`):
 | RSA-896 | 2048× data-center GPU | **~10 days** → falls (like the real 2026 record) |
 | RSA-1024 | 2048× data-center GPU | ~300 days → falls (at a high price) |
 | RSA-1024 | 4× AMD EPYC 9965 (768 cores) | ~3 millennia → safe |
+| RSA-1024 | 1× LineShine, TOP500 number one | ~65 days → falls |
+| RSA-1024 | 1× Leonardo (CINECA) | ~1.3 years → falls, with a lot of patience |
 | RSA-2048 | 2048× data-center GPU | ~10⁶ millennia → out of reach |
 | RSA-2048 | 1× Laptop (4 cores) | ≈ 51,500× the age of the universe |
 | RSA-2048 | IBM Condor (1,121 qubits) | not enough qubits: ~20 million needed |
@@ -152,6 +155,8 @@ never actually runs on any of these systems. It is defined in
 
 - **CPUs**: every core counts as one core of the RSA-768 anchor, whatever the
   brand, architecture or year. Performance and efficiency cores count the same.
+- **Supercomputers**: the total cores stated in the TOP500 list count, all
+  treated as CPU cores.
 - **GPUs and accelerators**: every card counts as one GPU of the RSA-896 anchor,
   whatever the model.
 - **Quantum computers**: the number of physical qubits stated by the
@@ -174,6 +179,42 @@ below are informative and do not enter the calculation, except cores and qubits.
 | EPYC 9965 | AMD | 192 | 384 threads, Zen 5c, server [15] |
 | M4 Max | Apple | 16 | 12 P-cores + 4 E-cores, ARM |
 | AmpereOne A192-32X | Ampere | 192 | ARM, server [15] |
+
+### Supercomputers (TOP500, November 2026)
+
+The top ten of the November 2026 TOP500 list [18], plus three European systems
+of interest: Leonardo and LISA at CINECA and MareNostrum 5 in Barcelona. Cores
+and performance are as printed in the list; the last column is the demo's
+estimate, not a measured figure.
+
+| Rank | System | Site | Country | Cores | Rmax (PFlop/s) | Processors and accelerators | RSA-1024 in the model |
+|------|--------|------|---------|-------|----------------|-----------------------------|-----------------------|
+| 1 | LineShine | NSCS Shenzhen | China | 13,789,440 | 2,198.40 | LX2 304C, LingQi | ~65 days |
+| 2 | El Capitan | DOE/NNSA/LLNL | USA | 11,340,000 | 1,809.00 | AMD EPYC 24C, AMD Instinct MI300A | ~79 days |
+| 3 | Frontier | DOE/SC/Oak Ridge | USA | 9,066,176 | 1,353.00 | AMD EPYC 64C, AMD Instinct MI250X | ~98 days |
+| 4 | Aurora | DOE/SC/Argonne | USA | 9,264,128 | 1,012.00 | Xeon CPU Max 9470, Intel Data Center GPU Max | ~96 days |
+| 5 | JUPITER Booster | EuroHPC/FZJ | Germany | 4,801,344 | 1,000.00 | NVIDIA GH200 Superchip | ~186 days |
+| 6 | HPC7 | Eni | Italy | 3,461,472 | 571.50 | AMD EPYC 24C, AMD Instinct MI300A | ~258 days |
+| 7 | Eagle | Microsoft Azure | USA | 2,073,600 | 561.20 | Xeon Platinum 8480C, NVIDIA H100 | ~1.2 years |
+| 8 | HPC6 | Eni | Italy | 3,143,520 | 477.90 | AMD EPYC 64C, AMD Instinct MI250X | ~284 days |
+| 9 | Fugaku | RIKEN R-CCS | Japan | 7,630,848 | 442.01 | Fujitsu A64FX 48C (no accelerators) | ~117 days |
+| 10 | Alps | CSCS | Switzerland | 2,121,600 | 434.90 | NVIDIA Grace 72C, NVIDIA GH200 Superchip | ~1.2 years |
+| 13 | Leonardo | EuroHPC/CINECA | Italy | 1,824,768 | 241.20 | Xeon Platinum 8358, NVIDIA A100 | ~1.3 years |
+| 18 | MareNostrum 5 ACC | EuroHPC/BSC | Spain | 663,040 | 175.30 | Xeon Platinum 8460Y+, NVIDIA H100 | ~3.7 years |
+| 49 | LISA | EuroHPC/CINECA | Italy | 191,232 | 56.88 | Xeon Platinum 8558, NVIDIA H100 | ~12.8 years |
+
+Two caveats about the model:
+
+- the TOP500 "Cores" figure **includes accelerator cores**, and the demo treats
+  them all as anchor CPU cores. For GPU-based systems this understates the
+  power the model itself would assign to the cards, so the estimates are
+  conservative;
+- a supercomputer is never dedicated to a single computation for months: the
+  time shown assumes exclusive use of the whole machine.
+
+Google and IBM do not appear in the top 100 of the list, either as site or as
+manufacturer; Microsoft is there with Eagle and with three more Azure systems
+beyond rank fifty.
 
 ### GPUs and accelerators
 
@@ -356,6 +397,8 @@ not included in the image, to keep it light; the point here is to understand
     [AMD data sheet](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf).
 17. Intel Gaudi 3 (128 GB):
     [TechRadar article](https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram).
+18. TOP500, [November 2026 list](https://top500.org/lists/top500/list/2026/11/)
+    (68th edition). Source of rank, cores, Rmax and description of the supercomputers.
 
 Entries 1, 2, 6 and 14 are standard bibliographic references, cited without a
 link. The figures in the other entries were read on the linked pages on

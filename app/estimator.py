@@ -211,13 +211,17 @@ def _sci(x: float) -> str:
 #  Catalogo dell'hardware simulato (tendina "Hardware dell'attaccante")
 # --------------------------------------------------------------------------- #
 # SEMPLIFICAZIONE DICHIARATA: i modelli si distinguono solo per NUMERO DI UNITÀ.
-#   * CPU: ogni core vale 1 core dell'ancora RSA-768 (qualunque marca o anno);
+#   * CPU e supercomputer: ogni core vale 1 core dell'ancora RSA-768
+#     (qualunque marca o anno; per i supercomputer i core totali della TOP500);
 #   * GPU: ogni scheda vale 1 GPU dell'ancora RSA-896 (qualunque modello);
 #   * QC : conta il numero di qubit fisici dichiarato dal costruttore.
 # Non esistono misure pubbliche di fattorizzazione per ogni modello, quindi non
 # inventiamo velocità relative. 'count' è il numero di unità proposto di default.
 _NON_CUDA = ("I crivelli GPU pubblici sono scritti per CUDA (NVIDIA): per questo "
              "acceleratore l'equivalenza con una GPU è puramente ipotetica.")
+_HPC = "Supercomputer (TOP500, nov. 2026)"
+_HPC_NOTE = ("Core totali dichiarati nella classifica TOP500 di novembre 2026, acceleratori "
+             "compresi; qui ogni core vale un core CPU dell'ancora.")
 
 HARDWARE_PRESETS = {
     # --- generici --------------------------------------------------------- #
@@ -231,6 +235,35 @@ HARDWARE_PRESETS = {
     "amd-epyc-9965":    {"group": "CPU", "kind": "cpu", "label": "AMD EPYC 9965 (192 core)", "cores": 192, "count": 1},
     "apple-m4-max":     {"group": "CPU", "kind": "cpu", "label": "Apple M4 Max (16 core)", "cores": 16, "count": 1},
     "ampere-one-192":   {"group": "CPU", "kind": "cpu", "label": "AmpereOne A192-32X (192 core)", "cores": 192, "count": 1},
+    # --- supercomputer: core totali dalla classifica TOP500 di novembre 2026 - #
+    # (https://top500.org/lists/top500/list/2026/11/). Il valore "Cores" della
+    # classifica comprende gli acceleratori; qui ogni core vale un core CPU.
+    "hpc-lineshine":    {"group": _HPC, "kind": "hpc", "label": "#1 LineShine · Cina (13.789.440 core)",
+                         "cores": 13_789_440, "count": 1, "note": _HPC_NOTE},
+    "hpc-el-capitan":   {"group": _HPC, "kind": "hpc", "label": "#2 El Capitan · USA (11.340.000 core)",
+                         "cores": 11_340_000, "count": 1, "note": _HPC_NOTE},
+    "hpc-frontier":     {"group": _HPC, "kind": "hpc", "label": "#3 Frontier · USA (9.066.176 core)",
+                         "cores": 9_066_176, "count": 1, "note": _HPC_NOTE},
+    "hpc-aurora":       {"group": _HPC, "kind": "hpc", "label": "#4 Aurora · USA (9.264.128 core)",
+                         "cores": 9_264_128, "count": 1, "note": _HPC_NOTE},
+    "hpc-jupiter":      {"group": _HPC, "kind": "hpc", "label": "#5 JUPITER Booster · Germania (4.801.344 core)",
+                         "cores": 4_801_344, "count": 1, "note": _HPC_NOTE},
+    "hpc-eni-hpc7":     {"group": _HPC, "kind": "hpc", "label": "#6 HPC7 · Eni, Italia (3.461.472 core)",
+                         "cores": 3_461_472, "count": 1, "note": _HPC_NOTE},
+    "hpc-eagle":        {"group": _HPC, "kind": "hpc", "label": "#7 Eagle · Microsoft Azure, USA (2.073.600 core)",
+                         "cores": 2_073_600, "count": 1, "note": _HPC_NOTE},
+    "hpc-eni-hpc6":     {"group": _HPC, "kind": "hpc", "label": "#8 HPC6 · Eni, Italia (3.143.520 core)",
+                         "cores": 3_143_520, "count": 1, "note": _HPC_NOTE},
+    "hpc-fugaku":       {"group": _HPC, "kind": "hpc", "label": "#9 Fugaku · Giappone (7.630.848 core)",
+                         "cores": 7_630_848, "count": 1, "note": _HPC_NOTE},
+    "hpc-alps":         {"group": _HPC, "kind": "hpc", "label": "#10 Alps · Svizzera (2.121.600 core)",
+                         "cores": 2_121_600, "count": 1, "note": _HPC_NOTE},
+    "hpc-leonardo":     {"group": _HPC, "kind": "hpc", "label": "#13 Leonardo · CINECA, Italia (1.824.768 core)",
+                         "cores": 1_824_768, "count": 1, "note": _HPC_NOTE},
+    "hpc-marenostrum5": {"group": _HPC, "kind": "hpc", "label": "#18 MareNostrum 5 ACC · Spagna (663.040 core)",
+                         "cores": 663_040, "count": 1, "note": _HPC_NOTE},
+    "hpc-lisa":         {"group": _HPC, "kind": "hpc", "label": "#49 LISA · CINECA, Italia (191.232 core)",
+                         "cores": 191_232, "count": 1, "note": _HPC_NOTE},
     # --- GPU e acceleratori ------------------------------------------------ #
     "nvidia-rtx-4090":  {"group": "GPU e acceleratori", "kind": "gpu", "label": "NVIDIA RTX 4090", "count": 1},
     "nvidia-h100":      {"group": "GPU e acceleratori", "kind": "gpu", "label": "NVIDIA H100", "count": 8},
@@ -276,7 +309,7 @@ def resolve_hardware(key, count=None) -> dict:
         "kind": kind,
         "count": count,
         "use_gpu": kind == "gpu",
-        "workers": count * preset.get("cores", 1) if kind == "cpu" else count,
+        "workers": count * preset.get("cores", 1) if kind in ("cpu", "hpc") else count,
         "model": "quantum" if kind == "qc" else "gnfs",
         "qubits": float(preset.get("qubits", 0)),
         "note": preset.get("note", ""),

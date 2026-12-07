@@ -73,8 +73,8 @@ Variabili d'ambiente utili (servizio `rsa-lab`):
    - Attacchi reali: è la macchina su cui gira la demo, ad esempio
      «1× RTX 2060 (CUDA-MPQS)» oppure «CPU · questa macchina (SymPy)».
    - Stime: scegli un sistema dal [catalogo simulato](#i-sistemi-simulati)
-     (CPU, GPU e acceleratori, computer quantistici reali, ibrido AI + QC
-     ipotetico) e, per CPU e GPU, il **numero di unità**.
+     (CPU, supercomputer della TOP500, GPU e acceleratori, computer quantistici
+     reali, ibrido AI + QC ipotetico) e, per i sistemi classici, il **numero di unità**.
 3. Premi **① Genera chiavi & connetti** → Bob pubblica la chiave, Alice
    incapsula il segreto, l'handshake parte.
 4. Scrivi nella casella di **Alice**: il testo viaggia cifrato in tempo reale,
@@ -98,6 +98,8 @@ Variabili d'ambiente utili (servizio `rsa-lab`):
 | RSA-896 | 2048× GPU da data center | **~10 giorni** → cade (come il record reale del 2026) |
 | RSA-1024 | 2048× GPU da data center | ~300 giorni → cade (a caro prezzo) |
 | RSA-1024 | 4× AMD EPYC 9965 (768 core) | ~3 millenni → al sicuro |
+| RSA-1024 | 1× LineShine, primo della TOP500 | ~65 giorni → cade |
+| RSA-1024 | 1× Leonardo (CINECA) | ~1,3 anni → cade, con molta pazienza |
 | RSA-2048 | 2048× GPU da data center | ~10⁶ millenni → irraggiungibile |
 | RSA-2048 | 1× Laptop (4 core) | ≈ 51.500× l'età dell'universo |
 | RSA-2048 | IBM Condor (1.121 qubit) | qubit insufficienti: ne servono ~20 milioni |
@@ -149,6 +151,8 @@ questi sistemi viene usato davvero dalla demo. È definito in
 
 - **CPU**: ogni core vale un core dell'ancora RSA-768, qualunque sia marca,
   architettura o anno. I core «performance» ed «efficiency» contano uguale.
+- **Supercomputer**: contano i core totali dichiarati nella classifica TOP500,
+  trattati tutti come core CPU.
 - **GPU e acceleratori**: ogni scheda vale una GPU dell'ancora RSA-896,
   qualunque sia il modello.
 - **Computer quantistici**: conta il numero di qubit fisici dichiarato dal
@@ -171,6 +175,42 @@ riportate sotto sono informative e non entrano nel calcolo, salvo core e qubit.
 | EPYC 9965 | AMD | 192 | 384 thread, Zen 5c, server [15] |
 | M4 Max | Apple | 16 | 12 P-core + 4 E-core, ARM |
 | AmpereOne A192-32X | Ampere | 192 | ARM, server [15] |
+
+### Supercomputer (TOP500, novembre 2026)
+
+I primi dieci della classifica TOP500 di novembre 2026 [18], più tre sistemi
+europei di interesse: Leonardo e LISA del CINECA e MareNostrum 5 di Barcellona.
+Core e prestazioni sono quelli stampati nella classifica; l'ultima colonna è la
+stima della demo, non un dato misurato.
+
+| Pos. | Sistema | Sede | Paese | Core | Rmax (PFlop/s) | Processori e acceleratori | RSA-1024 nel modello |
+|------|---------|------|-------|------|----------------|---------------------------|----------------------|
+| 1 | LineShine | NSCS Shenzhen | Cina | 13.789.440 | 2.198,40 | LX2 304C, LingQi | ~65 giorni |
+| 2 | El Capitan | DOE/NNSA/LLNL | USA | 11.340.000 | 1.809,00 | AMD EPYC 24C, AMD Instinct MI300A | ~79 giorni |
+| 3 | Frontier | DOE/SC/Oak Ridge | USA | 9.066.176 | 1.353,00 | AMD EPYC 64C, AMD Instinct MI250X | ~98 giorni |
+| 4 | Aurora | DOE/SC/Argonne | USA | 9.264.128 | 1.012,00 | Xeon CPU Max 9470, Intel Data Center GPU Max | ~96 giorni |
+| 5 | JUPITER Booster | EuroHPC/FZJ | Germania | 4.801.344 | 1.000,00 | NVIDIA GH200 Superchip | ~186 giorni |
+| 6 | HPC7 | Eni | Italia | 3.461.472 | 571,50 | AMD EPYC 24C, AMD Instinct MI300A | ~258 giorni |
+| 7 | Eagle | Microsoft Azure | USA | 2.073.600 | 561,20 | Xeon Platinum 8480C, NVIDIA H100 | ~1,2 anni |
+| 8 | HPC6 | Eni | Italia | 3.143.520 | 477,90 | AMD EPYC 64C, AMD Instinct MI250X | ~284 giorni |
+| 9 | Fugaku | RIKEN R-CCS | Giappone | 7.630.848 | 442,01 | Fujitsu A64FX 48C (senza acceleratori) | ~117 giorni |
+| 10 | Alps | CSCS | Svizzera | 2.121.600 | 434,90 | NVIDIA Grace 72C, NVIDIA GH200 Superchip | ~1,2 anni |
+| 13 | Leonardo | EuroHPC/CINECA | Italia | 1.824.768 | 241,20 | Xeon Platinum 8358, NVIDIA A100 | ~1,3 anni |
+| 18 | MareNostrum 5 ACC | EuroHPC/BSC | Spagna | 663.040 | 175,30 | Xeon Platinum 8460Y+, NVIDIA H100 | ~3,7 anni |
+| 49 | LISA | EuroHPC/CINECA | Italia | 191.232 | 56,88 | Xeon Platinum 8558, NVIDIA H100 | ~12,8 anni |
+
+Due avvertenze sul modello:
+
+- il valore «Cores» della TOP500 **comprende i core degli acceleratori**, e la
+  demo li tratta tutti come core CPU dell'ancora. Per i sistemi basati su GPU
+  questo sottostima la potenza che il modello stesso attribuirebbe alle schede:
+  le stime sono quindi prudenti;
+- un supercomputer non viene mai dedicato per mesi a un solo calcolo: il tempo
+  indicato presuppone l'uso esclusivo dell'intera macchina.
+
+Google e IBM non compaiono fra i primi 100 della classifica, né come sede né
+come costruttore; Microsoft è presente con Eagle e con altri tre sistemi Azure
+oltre la cinquantesima posizione.
 
 ### GPU e acceleratori
 
@@ -352,6 +392,8 @@ tempi*, non macinare numeri per ore.
     [scheda tecnica AMD](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf).
 17. Intel Gaudi 3 (128 GB):
     [articolo di TechRadar](https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram).
+18. TOP500, [classifica di novembre 2026](https://top500.org/lists/top500/list/2026/11/)
+    (68ª edizione). Fonte di posizione, core, Rmax e descrizione dei supercomputer.
 
 Le voci 1, 2, 6 e 14 sono riferimenti bibliografici standard, citati senza
 collegamento. I dati delle altre voci sono stati letti sulle pagine indicate il

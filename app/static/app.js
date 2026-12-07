@@ -95,6 +95,7 @@ function syncWorkers() {
   // il numero di unità si sceglie solo per le stime classiche (CPU/GPU)
   $("workers").disabled = kind === "real" || kind === "qc";
   $("workersLabel").textContent = kind === "cpu" ? "Numero di CPU" :
+                                  kind === "hpc" ? "Numero di sistemi" :
                                   kind === "gpu" ? "Numero di GPU" : "Numero di unità";
 }
 
@@ -209,7 +210,7 @@ function onAttackStarted(m) {
   const quantum = m.mode !== "real" && est.model === "quantum";
   const realQc = quantum && !est.feasible;      // macchina reale: non ha abbastanza qubit
   const hw = quantum ? est.hardware_label :
-             est.kind === "cpu" ? `${it(est.count)}× ${est.hardware_label}` +
+             est.kind === "cpu" || est.kind === "hpc" ? `${it(est.count)}× ${est.hardware_label}` +
                                   (est.count > 1 ? ` = ${it(est.workers)} core` : "") :
                                   `${it(est.count)}× ${est.hardware_label}`;
   $("attackSub").textContent = onGpu
