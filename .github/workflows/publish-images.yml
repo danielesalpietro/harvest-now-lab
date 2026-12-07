@@ -1,0 +1,97 @@
+# Costruisce e pubblica le immagini Docker su GitHub Container Registry.
+#
+#   ghcr.io/<owner>/harvest-now-lab:<versione>       solo CPU
+#   ghcr.io/<owner>/harvest-now-lab:<versione>-gpu   NVIDIA + CUDA-MPQS
+#
+# Parte da solo quando viene pubblicato un tag "vX.Y.Z"; si può anche lanciare a
+# mano dalla scheda Actions (in quel caso le immagini prendono il tag "edge").
+name: Publish Docker images
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  cpu:
+    name: CPU image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable=${{ github.event_name == 'workflow_dispatch' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=cpu
+          cache-to: type=gha,scope=cpu,mode=max
+
+  gpu:
+    name: GPU image (CUDA-MPQS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      # l'immagine nvidia/cuda "devel" occupa molti GB: serve spazio sul runner
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=false
+          tags: |
+            type=semver,pattern={{version}},suffix=-gpu
+            type=semver,pattern={{major}}.{{minor}},suffix=-gpu
+            type=raw,value=gpu,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge-gpu,enable=${{ github.event_name == 'workflow_dispatch' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.gpu
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Un'immagine per più schede: Turing, Ampere, Ada, Hopper.
+          # x86-64-v2 al posto di -march=native: il binario deve girare anche su
+          # una CPU diversa da quella del runner.
+          build-args: |
+            GPU_TARGET=75;80;86;89;90
+            CPU_MARCH=x86-64-v2
+          cache-from: type=gha,scope=gpu
+          cache-to: type=gha,scope=gpu,mode=max

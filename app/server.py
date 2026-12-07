@@ -13,6 +13,7 @@ Il browser mostra i tre pannelli; il server tiene lo stato crittografico reale.
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -31,6 +32,14 @@ REAL_MAX_BITS = est.DEFAULT_REAL_MAX_BITS   # oltre questa soglia -> cronometro 
 REAL_TIME_BUDGET_S = 90.0                    # tetto per un attacco "reale"
 MAX_FRAMES = 500                             # pacchetti conservati da Eve
 FEASIBLE_YEARS = 100.0                       # orizzonte pratico di un attaccante reale
+
+# --- limiti per una demo esposta in rete (regolabili con variabili d'ambiente) --- #
+MAX_KEY_BITS = 2048                                               # chiave più grande generabile
+MAX_SESSIONS = int(os.environ.get("MAX_SESSIONS", "64"))          # connessioni contemporanee
+MAX_TEXT_CHARS = int(os.environ.get("MAX_TEXT_CHARS", "4000"))    # lunghezza del messaggio di Alice
+CPU_ATTACK_SLOTS = int(os.environ.get("CPU_ATTACK_SLOTS", "2"))   # fattorizzazioni CPU contemporanee
+_active_ws = 0
+_cpu_attacks = 0
 
 app = FastAPI(title="RSA Hybrid Crypto Demo")
 
@@ -108,7 +117,8 @@ async def index():
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "real_max_bits": REAL_MAX_BITS, "gpu": gpu_summary()}
+    return {"ok": True, "real_max_bits": REAL_MAX_BITS, "gpu": gpu_summary(),
+            "sessions": _active_ws, "max_sessions": MAX_SESSIONS}
 
 
 @app.get("/api/keysizes")
@@ -152,9 +162,26 @@ async def keysizes():
 
 @app.websocket("/ws")
 async def ws(websocket: WebSocket):
+    global _active_ws
     await websocket.accept()
-    bits = int(websocket.query_params.get("bits", "48"))
-    bits = max(16, min(4096, bits))
+    if _active_ws >= MAX_SESSIONS:
+        await websocket.send_json({"type": "error",
+                                   "msg": "Troppe sessioni aperte su questa demo: riprova tra poco."})
+        await websocket.close()
+        return
+    _active_ws += 1
+    try:
+        await _serve(websocket)
+    finally:
+        _active_ws -= 1
+
+
+async def _serve(websocket: WebSocket):
+    try:
+        bits = int(websocket.query_params.get("bits", "48"))
+    except ValueError:
+        bits = 48
+    bits = max(16, min(MAX_KEY_BITS, bits))
 
     try:
         sess = await asyncio.to_thread(new_session, bits)
@@ -202,6 +229,7 @@ async def ws(websocket: WebSocket):
 
 async def handle_text(websocket: WebSocket, sess: Session, value: str):
     """Alice cifra -> il pacchetto va sul filo -> Bob decifra, Eve intercetta."""
+    value = str(value)[:MAX_TEXT_CHARS]
     box = ce.aes_encrypt(sess.alice_key, value)      # Alice (chiave AES di Alice)
     sess.seq += 1
     frame = Frame(seq=sess.seq, nonce=box["nonce"], ct=box["ct"])
@@ -265,13 +293,30 @@ async def handle_attack(websocket: WebSocket, sess: Session, data: dict):
         await _attack_virtual(websocket, sess, e, accelerate)
 
 
+def _release_cpu_slot(job: "asyncio.Future") -> None:
+    global _cpu_attacks
+    _cpu_attacks -= 1
+    if not job.cancelled():
+        job.exception()          # consuma l'eventuale eccezione: nessun avviso a fine thread
+
+
 async def _attack_real(websocket: WebSocket, sess: Session):
     """Fattorizzazione VERA del modulo, con cronometro reale."""
+    global _cpu_attacks
+    if _cpu_attacks >= CPU_ATTACK_SLOTS:
+        await websocket.send_json({
+            "type": "attack_done", "success": False, "mode": "real",
+            "note": "Troppi attacchi in corso su questa macchina: riprova tra qualche secondo.",
+        })
+        return
+
+    # Il thread non si può interrompere: lo slot torna libero solo quando finisce
+    # davvero, anche se nel frattempo è scaduto il budget di tempo.
+    _cpu_attacks += 1
+    job = asyncio.ensure_future(asyncio.to_thread(ce.factor_modulus, sess.bob_key.n))
+    job.add_done_callback(_release_cpu_slot)
     try:
-        fr = await asyncio.wait_for(
-            asyncio.to_thread(ce.factor_modulus, sess.bob_key.n),
-            timeout=REAL_TIME_BUDGET_S,
-        )
+        fr = await asyncio.wait_for(asyncio.shield(job), timeout=REAL_TIME_BUDGET_S)
     except asyncio.TimeoutError:
         await websocket.send_json({
             "type": "attack_done",

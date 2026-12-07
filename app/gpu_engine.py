@@ -29,6 +29,8 @@ GPU_MAX_BITS = int(os.environ.get("GPU_MAX_BITS", "288"))
 # taglie extra proposte nella tendina quando la GPU è disponibile
 GPU_DEMO_BITS = [int(b) for b in os.environ.get("GPU_DEMO_BITS", "192,224,288").split(",") if b.strip()]
 GPU_TIME_BUDGET_S = float(os.environ.get("GPU_TIME_BUDGET_S", "900"))
+# attacchi GPU ammessi tra quello in corso e quelli in attesa
+GPU_MAX_QUEUE = int(os.environ.get("GPU_MAX_QUEUE", "4"))
 # argomenti extra per il crivello, es. "--lp1_max_witnesses 1M"
 GPU_EXTRA_ARGS = os.environ.get("GPU_FACTOR_ARGS", "").split()
 
@@ -70,6 +72,19 @@ class GpuFactorResult:
 _detected: Optional[GpuInfo] = None
 _detect_done = False
 _gpu_lock: Optional[asyncio.Lock] = None
+_queued = 0                     # attacchi GPU in corso o in attesa
+
+
+class _QueueSlot:
+    """Conta gli attacchi in coda sulla GPU, così la coda non cresce senza limite."""
+
+    async def __aenter__(self):
+        global _queued
+        _queued += 1
+
+    async def __aexit__(self, *exc):
+        global _queued
+        _queued -= 1
 
 
 def detect() -> Optional[GpuInfo]:
@@ -141,8 +156,10 @@ async def factor(n: int, on_progress: Optional[ProgressCb] = None,
         return GpuFactorResult(ok=False, error="GPU o CUDA-MPQS non disponibili.")
     if _gpu_lock is None:
         _gpu_lock = asyncio.Lock()
+    if _queued >= GPU_MAX_QUEUE:
+        return GpuFactorResult(ok=False, error="GPU occupata: troppi attacchi in coda, riprova tra poco.")
 
-    async with _gpu_lock:                       # un solo crivello alla volta sulla GPU
+    async with _QueueSlot(), _gpu_lock:         # un solo crivello alla volta sulla GPU
         workdir = tempfile.mkdtemp(prefix="mpqs_")
         # --verbose: righe di avanzamento del crivello; stdbuf: le riceviamo in diretta
         args = [info.binary, "--N", str(n), "--dir", os.path.join(workdir, "work"),
