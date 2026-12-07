@@ -24,6 +24,7 @@ import pathlib
 
 from . import crypto_engine as ce
 from . import estimator as est
+from . import gpu_engine as ge
 
 STATIC_DIR = pathlib.Path(__file__).parent / "static"
 REAL_MAX_BITS = est.DEFAULT_REAL_MAX_BITS   # oltre questa soglia -> cronometro virtuale
@@ -32,6 +33,23 @@ MAX_FRAMES = 500                             # pacchetti conservati da Eve
 FEASIBLE_YEARS = 100.0                       # orizzonte pratico di un attaccante reale
 
 app = FastAPI(title="RSA Hybrid Crypto Demo")
+
+
+def real_engine(bits: int) -> Optional[str]:
+    """Con cosa Eve può fattorizzare DAVVERO una chiave di 'bits' bit (None = solo stima)."""
+    if bits <= REAL_MAX_BITS:
+        return "cpu"
+    if ge.supports(bits):
+        return "gpu"
+    return None
+
+
+def gpu_summary() -> Optional[dict]:
+    info = ge.detect()
+    if info is None:
+        return None
+    return {"name": info.name, "memory_mb": info.memory_mb,
+            "min_bits": ge.GPU_MIN_BITS, "max_bits": ge.GPU_MAX_BITS}
 
 
 # --------------------------------------------------------------------------- #
@@ -90,25 +108,42 @@ async def index():
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "real_max_bits": REAL_MAX_BITS}
+    return {"ok": True, "real_max_bits": REAL_MAX_BITS, "gpu": gpu_summary()}
 
 
 @app.get("/api/keysizes")
 async def keysizes():
     """Opzioni per la tendina del tipo di chiave."""
-    sizes = [
-        {"bits": 48,   "label": "RSA-48  (giocattolo · reale)",        "real": True},
-        {"bits": 64,   "label": "RSA-64  (giocattolo · reale)",        "real": True},
-        {"bits": 96,   "label": "RSA-96  (giocattolo · reale)",        "real": True},
-        {"bits": 128,  "label": "RSA-128 (giocattolo · reale, lenta)", "real": True},
-        {"bits": 256,  "label": "RSA-256 (debole · stima)",            "real": False},
-        {"bits": 512,  "label": "RSA-512 (storica · stima)",           "real": False},
-        {"bits": 768,  "label": "RSA-768 (rotta 2009 · stima)",        "real": False},
-        {"bits": 896,  "label": "RSA-896 (record 2026 · stima)",       "real": False},
-        {"bits": 1024, "label": "RSA-1024 (dismessa · stima)",         "real": False},
-        {"bits": 2048, "label": "RSA-2048 (sicura · stima)",           "real": False},
+    catalog = [
+        (48,   "giocattolo"),
+        (64,   "giocattolo"),
+        (96,   "giocattolo"),
+        (128,  "giocattolo, lenta"),
+        (256,  "debole"),
+        (512,  "storica"),
+        (768,  "rotta 2009"),
+        (896,  "record 2026"),
+        (1024, "dismessa"),
+        (2048, "sicura"),
     ]
-    return {"sizes": sizes, "hardware": est.HARDWARE_PRESETS}
+    # con la GPU compaiono anche le taglie intermedie che può rompere davvero
+    if ge.detect() is not None:
+        known = {bits for bits, _ in catalog}
+        catalog += [(b, "debole") for b in ge.GPU_DEMO_BITS
+                    if b not in known and ge.supports(b)]
+        catalog.sort()
+
+    how = {"cpu": "reale", "gpu": "reale su GPU", None: "stima"}
+    sizes = []
+    for bits, tag in catalog:
+        engine = real_engine(bits)
+        sizes.append({
+            "bits": bits,
+            "label": f"RSA-{bits} ({tag} · {how[engine]})",
+            "real": engine is not None,
+            "engine": engine,
+        })
+    return {"sizes": sizes, "hardware": est.HARDWARE_PRESETS, "gpu": gpu_summary()}
 
 
 # --------------------------------------------------------------------------- #
@@ -136,7 +171,9 @@ async def ws(websocket: WebSocket):
         "bits": sess.bits,
         "pub": {"n": str(sess.bob_key.n), "e": sess.bob_key.e},
         "capsule_c": str(sess.capsule_c),
-        "real": sess.bits <= REAL_MAX_BITS,
+        "real": real_engine(sess.bits) is not None,
+        "engine": real_engine(sess.bits),
+        "gpu": gpu_summary(),
         "real_max_bits": REAL_MAX_BITS,
         "preview_cpu4": {"human": preview.human,
                          "core_years": preview.total_cpu_core_years},
@@ -191,11 +228,14 @@ async def handle_attack(websocket: WebSocket, sess: Session, data: dict):
     accelerate = bool(data.get("accelerate", False))
 
     e = est.estimate(sess.bits, use_gpu=use_gpu, workers=workers)
-    real = sess.bits <= REAL_MAX_BITS
+    engine = real_engine(sess.bits)
+    real = engine is not None
 
     await websocket.send_json({
         "type": "attack_started",
         "mode": "real" if real else "virtual",
+        "engine": engine,
+        "gpu": gpu_summary() if engine == "gpu" else None,
         "bits": sess.bits,
         "estimate": {
             "wall_seconds": e.wall_seconds,
@@ -208,7 +248,9 @@ async def handle_attack(websocket: WebSocket, sess: Session, data: dict):
         },
     })
 
-    if real:
+    if engine == "gpu":
+        await _attack_real_gpu(websocket, sess)
+    elif real:
         await _attack_real(websocket, sess)
     else:
         await _attack_virtual(websocket, sess, e, accelerate)
@@ -236,8 +278,28 @@ async def _attack_real(websocket: WebSocket, sess: Session):
                                    "mode": "real", "note": fr.error})
         return
 
-    # ricostruisce la privata, recupera il segreto, decifra tutta la trascrizione
-    eve_key = ce.recover_private_key(sess.bob_key.n, sess.bob_key.e, fr.p, fr.q)
+    await _send_broken(websocket, sess, fr.p, fr.q, fr.seconds, engine="cpu")
+
+
+async def _attack_real_gpu(websocket: WebSocket, sess: Session):
+    """Fattorizzazione VERA sulla GPU (CUDA-MPQS), con telemetria in diretta."""
+    async def progress(p: dict):
+        await websocket.send_json({"type": "attack_progress", **p})
+
+    fr = await ge.factor(sess.bob_key.n, on_progress=progress)
+    if not fr.ok:
+        await websocket.send_json({
+            "type": "attack_done", "success": False, "mode": "real", "engine": "gpu",
+            "note": fr.error, "log": fr.log_tail[-6:],
+        })
+        return
+    await _send_broken(websocket, sess, fr.p, fr.q, fr.seconds, engine="gpu")
+
+
+async def _send_broken(websocket: WebSocket, sess: Session, p: int, q: int,
+                       seconds: float, engine: str):
+    """Da (p, q): ricostruisce la privata, recupera il segreto, decifra la trascrizione."""
+    eve_key = ce.recover_private_key(sess.bob_key.n, sess.bob_key.e, p, q)
     recovered = ce.decapsulate(eve_key, sess.capsule_c)
     plaintext = _decrypt_all(sess, recovered["key"])
 
@@ -245,9 +307,10 @@ async def _attack_real(websocket: WebSocket, sess: Session):
         "type": "attack_done",
         "success": True,
         "mode": "real",
-        "seconds": fr.seconds,
-        "p": str(fr.p),
-        "q": str(fr.q),
+        "engine": engine,
+        "seconds": seconds,
+        "p": str(p),
+        "q": str(q),
         "secret_ok": recovered["s"] == sess.alice_secret,
         "plaintext": plaintext,
         "frames": len(sess.frames),
