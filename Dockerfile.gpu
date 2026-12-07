@@ -1,0 +1,56 @@
+# Variante GPU della demo: aggiunge CUDA-MPQS (crivello quadratico su GPU NVIDIA)
+# così Eve può fattorizzare DAVVERO anche chiavi oltre i 128 bit.
+#   https://github.com/drjanosch42/cuda-mpqs  (LGPL-3.0, Heinrichs & Januszewski)
+# Uso: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+
+ARG CUDA_VERSION=12.6.3
+ARG UBUNTU_VERSION=24.04
+
+# --------------------------------------------------------------------------- #
+#  Stadio 1: compila CUDA-MPQS
+# --------------------------------------------------------------------------- #
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION} AS builder
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# versione fissata del crivello
+ARG CUDA_MPQS_REF=v1.0.8
+# architettura GPU: 75 = Turing (RTX 20xx), 80 = Ampere, 89 = Ada, 120 = Blackwell
+ARG GPU_TARGET=75
+
+RUN git clone --depth 1 --branch ${CUDA_MPQS_REF} --recurse-submodules --shallow-submodules \
+      https://github.com/drjanosch42/cuda-mpqs /opt/cuda-mpqs
+
+WORKDIR /opt/cuda-mpqs
+RUN cmake -B build -DGPU_TARGET=${GPU_TARGET} -DCMAKE_BUILD_TYPE=Release \
+ && cmake --build build -j"$(nproc)"
+
+# --------------------------------------------------------------------------- #
+#  Stadio 2: runtime (app FastAPI + binario del crivello)
+#  Basta l'immagine "base": cuda-mpqs dipende solo da libcudart e libgomp.
+# --------------------------------------------------------------------------- #
+FROM nvidia/cuda:${CUDA_VERSION}-base-ubuntu${UBUNTU_VERSION}
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-venv libgomp1 \
+ && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/opt/venv/bin:$PATH
+RUN python3 -m venv /opt/venv
+
+WORKDIR /srv
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --from=builder /opt/cuda-mpqs/build/tests/cuda-mpqs /usr/local/bin/cuda-mpqs
+COPY --from=builder /opt/cuda-mpqs/LICENSE.md /opt/cuda-mpqs/COPYRIGHT.md /usr/share/doc/cuda-mpqs/
+ENV GPU_FACTOR_BIN=/usr/local/bin/cuda-mpqs
+
+COPY app ./app
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000"]
