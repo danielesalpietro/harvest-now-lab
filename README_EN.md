@@ -1,6 +1,6 @@
 # RSA Hybrid Crypto Lab 🔐
 
-🇮🇹 [Versione italiana](README.md) · 🌐 [Landing page](https://danielesalpietro.github.io/harvest-now-lab/) (in Italian)
+🇮🇹 [Versione italiana](README.md) · 🌐 [Landing page](https://danielesalpietro.github.io/harvest-now-lab/en/)
 
 An educational demo in a Docker container: two systems (**Alice** and **Bob**)
 talk over **real hybrid encryption** (RSA for the key exchange + AES-256-GCM for
