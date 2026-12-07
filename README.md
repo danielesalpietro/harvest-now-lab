@@ -1,6 +1,6 @@
 # RSA Hybrid Crypto Lab 🔐
 
-🇬🇧 [English version](README_EN.md)
+🇬🇧 [English version](README_EN.md) · 🌐 [Pagina di presentazione](https://danielesalpietro.github.io/harvest-now-lab/)
 
 Demo didattica in container Docker: due sistemi (**Alice** e **Bob**) comunicano
 con crittografia **ibrida reale** (RSA per lo scambio chiave + AES-256-GCM per i
@@ -59,6 +59,71 @@ Variabili d'ambiente utili (servizio `rsa-lab`):
 | `GPU_DEMO_BITS` | `192,224,288` | taglie extra aggiunte alla tendina |
 | `GPU_TIME_BUDGET_S` | `900` | tempo massimo per un attacco |
 | `GPU_FACTOR_ARGS` | *(vuoto)* | argomenti extra per `cuda-mpqs` |
+
+### Immagini pronte
+
+A ogni release le immagini vengono pubblicate su GitHub Container Registry dal
+workflow `.github/workflows/publish-images.yml`, quindi non serve compilare nulla:
+
+```bash
+# solo CPU
+docker run -p 8000:8000 ghcr.io/danielesalpietro/harvest-now-lab:latest
+
+# con GPU NVIDIA
+docker run --gpus all -p 8000:8000 ghcr.io/danielesalpietro/harvest-now-lab:gpu
+```
+
+| Tag | Contenuto |
+|-----|-----------|
+| `latest`, `1.0.0`, `1.0` | solo CPU |
+| `gpu`, `1.0.0-gpu`, `1.0-gpu` | NVIDIA + CUDA-MPQS |
+
+L'immagine GPU è compilata con CUDA 12.6 per più architetture: Turing (RTX 20xx),
+Ampere (RTX 30xx, A100), Ada (RTX 40xx) e Hopper (H100). Le RTX 50xx non sono
+comprese, perché richiedono una versione più recente di CUDA. **È stata provata
+solo su una RTX 2060**: sulle altre schede dovrebbe funzionare, ma non è verificato.
+Con più memoria video si può alzare `GPU_MAX_BITS` oltre 288, anche questo da provare.
+La parte che gira su CPU è compilata per il livello `x86-64-v2` (SSE4.2), così
+l'immagine funziona anche su processori datati, privi di AVX2.
+
+### RunPod
+
+Per avviare la demo su un pod con GPU, crea un template con questi valori:
+
+| Campo | Valore |
+|-------|--------|
+| Container Image | `ghcr.io/danielesalpietro/harvest-now-lab:gpu` |
+| Container Disk | 5 GB |
+| Volume | nessuno: la demo non salva dati |
+| Expose HTTP Ports | `8000` |
+| Start Command | vuoto: l'immagine avvia già il server |
+
+La demo risponde su `https://[POD_ID]-8000.proxy.runpod.net` [19]. Tre avvertenze:
+
+- **Visibilità del pacchetto.** Alla prima pubblicazione GitHub può creare il
+  pacchetto come privato anche se il repository è pubblico [20]. Va reso pubblico
+  dalle impostazioni del pacchetto, altrimenti RunPod chiede le credenziali del registro.
+- **WebSocket.** La demo usa un WebSocket, e il proxy HTTP di RunPod passa da
+  Cloudflare con un limite di 100 secondi; la documentazione non garantisce che i
+  WebSocket funzionino lì. Se la pagina mostra «Errore di connessione WebSocket»,
+  sposta la porta 8000 in *Expose TCP Ports* e usa l'indirizzo IP e la porta
+  esterna che RunPod assegna.
+- **Non provato su RunPod.** Queste istruzioni seguono la documentazione, non una prova diretta.
+
+### Demo esposta in rete
+
+La demo **non ha autenticazione**: chiunque conosca l'indirizzo può usarla, GPU
+compresa. Per questo ha dei limiti, regolabili con variabili d'ambiente:
+
+| Variabile | Default | Significato |
+|-----------|---------|-------------|
+| `MAX_SESSIONS` | `64` | connessioni contemporanee; le altre vengono rifiutate |
+| `CPU_ATTACK_SLOTS` | `2` | fattorizzazioni su CPU contemporanee |
+| `GPU_MAX_QUEUE` | `4` | attacchi GPU ammessi tra quello in corso e quelli in attesa |
+| `MAX_TEXT_CHARS` | `4000` | lunghezza massima del messaggio di Alice |
+
+I limiti contengono l'abuso, non lo impediscono. Su un servizio a consumo come
+RunPod il pod costa finché è acceso: spegnilo quando la demo non serve.
 
 ---
 
@@ -289,6 +354,8 @@ dalle macchine di oggi.
 rsa-demo/
 ├── README.md              # questo file
 ├── README_EN.md           # versione inglese
+├── CHANGELOG.md           # note di rilascio
+├── .github/workflows/     # pubblicazione delle immagini Docker
 ├── docker-compose.yml
 ├── docker-compose.gpu.yml # override per la variante GPU
 ├── Dockerfile
@@ -394,6 +461,12 @@ tempi*, non macinare numeri per ore.
     [articolo di TechRadar](https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram).
 18. TOP500, [classifica di novembre 2026](https://top500.org/lists/top500/list/2026/11/)
     (68ª edizione). Fonte di posizione, core, Rmax e descrizione dei supercomputer.
+
+### Distribuzione
+
+19. RunPod, [Expose ports](https://docs.runpod.io/pods/configuration/expose-ports):
+    formato dell'indirizzo del proxy, limite di 100 secondi, porte TCP.
+20. GitHub, [Configuring a package's access control and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
 Le voci 1, 2, 6 e 14 sono riferimenti bibliografici standard, citati senza
 collegamento. I dati delle altre voci sono stati letti sulle pagine indicate il

@@ -1,6 +1,6 @@
 # RSA Hybrid Crypto Lab 🔐
 
-🇮🇹 [Versione italiana](README.md)
+🇮🇹 [Versione italiana](README.md) · 🌐 [Landing page](https://danielesalpietro.github.io/harvest-now-lab/en/)
 
 An educational demo in a Docker container: two systems (**Alice** and **Bob**)
 talk over **real hybrid encryption** (RSA for the key exchange + AES-256-GCM for
@@ -62,6 +62,71 @@ Useful environment variables (service `rsa-lab`):
 | `GPU_DEMO_BITS` | `192,224,288` | extra sizes added to the key list |
 | `GPU_TIME_BUDGET_S` | `900` | maximum time for one attack |
 | `GPU_FACTOR_ARGS` | *(empty)* | extra arguments for `cuda-mpqs` |
+
+### Ready-made images
+
+On every release the images are published to GitHub Container Registry by the
+`.github/workflows/publish-images.yml` workflow, so there is nothing to build:
+
+```bash
+# CPU only
+docker run -p 8000:8000 ghcr.io/danielesalpietro/harvest-now-lab:latest
+
+# with an NVIDIA GPU
+docker run --gpus all -p 8000:8000 ghcr.io/danielesalpietro/harvest-now-lab:gpu
+```
+
+| Tag | Contents |
+|-----|----------|
+| `latest`, `1.0.0`, `1.0` | CPU only |
+| `gpu`, `1.0.0-gpu`, `1.0-gpu` | NVIDIA + CUDA-MPQS |
+
+The GPU image is built with CUDA 12.6 for several architectures: Turing (RTX
+20xx), Ampere (RTX 30xx, A100), Ada (RTX 40xx) and Hopper (H100). RTX 50xx
+cards are not covered, because they need a newer CUDA release. **It has only
+been tested on an RTX 2060**: it should work on the other cards, but that is
+not verified. With more video memory you can raise `GPU_MAX_BITS` beyond 288,
+which is also untested. The CPU-side code is built for the `x86-64-v2` level
+(SSE4.2), so the image also runs on older processors without AVX2.
+
+### RunPod
+
+To run the demo on a GPU pod, create a template with these values:
+
+| Field | Value |
+|-------|-------|
+| Container Image | `ghcr.io/danielesalpietro/harvest-now-lab:gpu` |
+| Container Disk | 5 GB |
+| Volume | none: the demo stores no data |
+| Expose HTTP Ports | `8000` |
+| Start Command | empty: the image already starts the server |
+
+The demo answers at `https://[POD_ID]-8000.proxy.runpod.net` [19]. Three caveats:
+
+- **Package visibility.** On first publish GitHub may create the package as
+  private even if the repository is public [20]. Make it public in the package
+  settings, otherwise RunPod asks for registry credentials.
+- **WebSocket.** The demo uses a WebSocket, and RunPod's HTTP proxy goes
+  through Cloudflare with a 100-second limit; the documentation does not
+  guarantee that WebSockets work there. If the page shows «Errore di
+  connessione WebSocket», move port 8000 to *Expose TCP Ports* and use the IP
+  address and external port RunPod assigns.
+- **Not tested on RunPod.** These instructions follow the documentation, not a direct test.
+
+### Exposing the demo on a network
+
+The demo has **no authentication**: anyone who knows the address can use it,
+GPU included. It therefore has limits, adjustable through environment variables:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `MAX_SESSIONS` | `64` | concurrent connections; the rest are refused |
+| `CPU_ATTACK_SLOTS` | `2` | concurrent CPU factorizations |
+| `GPU_MAX_QUEUE` | `4` | GPU attacks allowed between the running one and those waiting |
+| `MAX_TEXT_CHARS` | `4000` | maximum length of Alice's message |
+
+The limits contain abuse; they do not prevent it. On a pay-per-use service such
+as RunPod the pod costs money while it is on: stop it when the demo is not needed.
 
 ---
 
@@ -294,6 +359,8 @@ machines.
 rsa-demo/
 ├── README.md              # Italian documentation
 ├── README_EN.md           # this file
+├── CHANGELOG.md           # release notes
+├── .github/workflows/     # Docker image publishing
 ├── docker-compose.yml
 ├── docker-compose.gpu.yml # override for the GPU variant
 ├── Dockerfile
@@ -399,6 +466,12 @@ not included in the image, to keep it light; the point here is to understand
     [TechRadar article](https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram).
 18. TOP500, [November 2026 list](https://top500.org/lists/top500/list/2026/11/)
     (68th edition). Source of rank, cores, Rmax and description of the supercomputers.
+
+### Distribution
+
+19. RunPod, [Expose ports](https://docs.runpod.io/pods/configuration/expose-ports):
+    proxy address format, 100-second limit, TCP ports.
+20. GitHub, [Configuring a package's access control and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
 Entries 1, 2, 6 and 14 are standard bibliographic references, cited without a
 link. The figures in the other entries were read on the linked pages on

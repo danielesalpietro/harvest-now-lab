@@ -17,14 +17,22 @@ RUN apt-get update \
 
 # versione fissata del crivello
 ARG CUDA_MPQS_REF=v1.0.8
-# architettura GPU: 75 = Turing (RTX 20xx), 80 = Ampere, 89 = Ada, 120 = Blackwell
+# architettura GPU: 75 = Turing (RTX 20xx), 80/86 = Ampere, 89 = Ada, 90 = Hopper.
+# Accetta anche un elenco, es. "75;80;86;89;90", per un'immagine che copre più schede.
 ARG GPU_TARGET=75
+# istruzioni CPU del codice host: "native" va bene solo se l'immagine gira sulla
+# macchina che la compila; per un'immagine da distribuire usare "x86-64-v2"
+# (v3 richiede AVX2 e va in crash sulle CPU precedenti al 2013 circa).
+ARG CPU_MARCH=native
 
 RUN git clone --depth 1 --branch ${CUDA_MPQS_REF} --recurse-submodules --shallow-submodules \
       https://github.com/drjanosch42/cuda-mpqs /opt/cuda-mpqs
 
 WORKDIR /opt/cuda-mpqs
-RUN cmake -B build -DGPU_TARGET=${GPU_TARGET} -DCMAKE_BUILD_TYPE=Release \
+# il progetto compila con -march=native: lo sostituiamo per rendere portabile il binario
+RUN grep -rl -- '-march=native' --include=CMakeLists.txt --include='*.cmake' . \
+      | xargs -r sed -i "s/-march=native/-march=${CPU_MARCH}/g" \
+ && cmake -B build "-DGPU_TARGET=${GPU_TARGET}" -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build -j"$(nproc)"
 
 # --------------------------------------------------------------------------- #
