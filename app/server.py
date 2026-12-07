@@ -223,11 +223,12 @@ async def handle_text(websocket: WebSocket, sess: Session, value: str):
 
 
 async def handle_attack(websocket: WebSocket, sess: Session, data: dict):
-    use_gpu = bool(data.get("use_gpu", False))
-    workers = int(data.get("workers", 4))
     accelerate = bool(data.get("accelerate", False))
+    # hardware simulato: preset del catalogo + numero di unità (conta solo per le stime)
+    hw = est.resolve_hardware(data.get("hardware"), data.get("count"))
 
-    e = est.estimate(sess.bits, use_gpu=use_gpu, workers=workers)
+    e = est.estimate(sess.bits, use_gpu=hw["use_gpu"], workers=hw["workers"],
+                     model=hw["model"], available_qubits=hw["qubits"])
     engine = real_engine(sess.bits)
     real = engine is not None
 
@@ -242,9 +243,17 @@ async def handle_attack(websocket: WebSocket, sess: Session, data: dict):
             "human": e.human,
             "core_years": e.total_cpu_core_years,
             "beyond_universe": e.beyond_universe,
-            "use_gpu": use_gpu,
-            "workers": workers,
+            "use_gpu": hw["use_gpu"],
+            "workers": hw["workers"],
             "gpu_equiv": e.gpu_equiv_per_device,
+            "model": e.model,
+            "qubits": e.qubits,
+            "available_qubits": e.available_qubits,
+            "feasible": e.feasible,
+            "kind": hw["kind"],
+            "count": hw["count"],
+            "hardware_label": hw["label"],
+            "note": hw["note"],
         },
     })
 
@@ -327,6 +336,23 @@ async def _attack_virtual(websocket: WebSocket, sess: Session, e: est.Estimate, 
     """
     wall_years = e.wall_seconds / est.SECONDS_PER_YEAR
 
+    if e.model == "quantum" and not e.feasible:
+        # computer quantistico reale: il limite non è il tempo, sono i qubit
+        have, need = e.available_qubits, e.qubits
+        note = (f"Questa macchina ha {_it(have)} qubit fisici rumorosi. Per l'algoritmo di "
+                f"Shor su RSA-{sess.bits} ne servirebbero circa {_it(need)}, con correzione "
+                f"d'errore: {_it(need / have)} volte tanti. Oggi i dati restano illeggibili; "
+                f"ma Eve li ha già raccolti e può aspettare.")
+        await websocket.send_json({
+            "type": "attack_done",
+            "success": False,
+            "mode": "virtual",
+            "note": note,
+            "estimate_human": "qubit insufficienti",
+            "status": f"Qubit insufficienti: {_it(have)} disponibili, circa {_it(need)} necessari.",
+        })
+        return
+
     if wall_years > FEASIBLE_YEARS:
         if e.beyond_universe:
             note = (f"Tempo richiesto: {e.human}. Più dell'età dell'universo: "
@@ -344,12 +370,19 @@ async def _attack_virtual(websocket: WebSocket, sess: Session, e: est.Estimate, 
         return
 
     if not accelerate:
+        if e.model == "quantum":
+            note = (f"Con un ibrido AI + QC da ~{e.qubits / 1e6:.0f} milioni di qubit fisici "
+                    f"basterebbero {e.human}. Una macchina così oggi non esiste: ma Eve "
+                    f"ha già raccolto tutto e può aspettare. Premi «Simula (accelerato)» "
+                    f"per vedere cosa otterrebbe.")
+        else:
+            note = (f"Tempo stimato reale: {e.human}. Premi «Simula (accelerato)» "
+                    f"per vedere cosa otterrebbe Eve se potesse aspettare.")
         await websocket.send_json({
             "type": "attack_done",
             "success": False,
             "mode": "virtual",
-            "note": f"Tempo stimato reale: {e.human}. Premi «Simula (accelerato)» "
-                    f"per vedere cosa otterrebbe Eve se potesse aspettare.",
+            "note": note,
             "estimate_human": e.human,
             "can_accelerate": True,
         })
@@ -370,6 +403,14 @@ async def _attack_virtual(websocket: WebSocket, sess: Session, e: est.Estimate, 
         "plaintext": plaintext,
         "frames": len(sess.frames),
     })
+
+
+def _it(x: float) -> str:
+    """Numero leggibile in italiano: 1.121 · 190.476 · 20 milioni."""
+    if x >= 1e6:
+        v = f"{x / 1e6:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+        return f"{v} milioni"
+    return f"{x:,.0f}".replace(",", ".")
 
 
 def _decrypt_all(sess: Session, key: bytes) -> str:

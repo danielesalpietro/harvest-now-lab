@@ -18,6 +18,8 @@ h1{margin:0;font-size:22px;letter-spacing:.2px}
 .ctl label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
 select,input[type=number]{background:var(--panel2);color:var(--txt);border:1px solid var(--line);
   border-radius:8px;padding:8px 10px;font-size:13.5px;min-width:160px}
+select{max-width:340px}
+optgroup{color:var(--dim);font-style:normal} optgroup option{color:var(--txt)}
 input[type=number]{min-width:120px}
 select:disabled,input:disabled{opacity:.6;cursor:not-allowed}
 .ctl-btns{flex-direction:row;gap:8px}

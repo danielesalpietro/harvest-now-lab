@@ -45,24 +45,38 @@ function currentEngine() {
 // reale; i preset ipotetici (laptop … 2048 GPU) servono solo per le stime.
 function syncHardware() {
   const hw = $("hardware"), engine = currentEngine();
-  const add = (key, label, gpu, workers) => {
+  const add = (parent, key, label, kind, count) => {
     const o = document.createElement("option");
     o.value = key; o.textContent = label;
-    o.dataset.gpu = gpu ? "1" : "0";
-    o.dataset.workers = workers;
-    hw.appendChild(o);
+    o.dataset.kind = kind;
+    o.dataset.count = count;
+    parent.appendChild(o);
   };
   hw.innerHTML = "";
   if (engine === "gpu") {
-    add("real-gpu", `${options.gpu.name} · questa macchina (reale)`, true, 1);
+    add(hw, "real-gpu", `1× ${shortGpu(options.gpu.name)} (CUDA-MPQS)`, "real", 1);
   } else if (engine === "cpu") {
-    add("real-cpu", "CPU · questa macchina (reale)", false, 1);
+    add(hw, "real-cpu", "CPU · questa macchina (SymPy)", "real", 1);
   } else {
-    Object.entries(options.hardware).forEach(([key, v]) => add(key, v.label, v.use_gpu, v.workers));
+    // catalogo simulato, raggruppato: Generici · CPU · GPU · QC reali · Ipotetico
+    const groups = {};
+    Object.entries(options.hardware).forEach(([key, v]) => {
+      if (!groups[v.group]) {
+        groups[v.group] = document.createElement("optgroup");
+        groups[v.group].label = v.group;
+        hw.appendChild(groups[v.group]);
+      }
+      add(groups[v.group], key, v.label, v.kind, v.count || 1);
+    });
     hw.value = lastPreset;
   }
-  hw.disabled = $("workers").disabled = engine !== null;
+  hw.disabled = engine !== null;
   syncWorkers();
+}
+
+// "NVIDIA GeForce RTX 2060" -> "RTX 2060"
+function shortGpu(name) {
+  return String(name).replace(/^NVIDIA\s+/i, "").replace(/^GeForce\s+/i, "");
 }
 
 function onKeysizeChange() {
@@ -76,14 +90,18 @@ function onKeysizeChange() {
 
 function syncWorkers() {
   const opt = $("hardware").selectedOptions[0];
-  $("workers").value = opt.dataset.workers;
+  const kind = opt.dataset.kind;
+  $("workers").value = opt.dataset.count;
+  // il numero di unità si sceglie solo per le stime classiche (CPU/GPU)
+  $("workers").disabled = kind === "real" || kind === "qc";
+  $("workersLabel").textContent = kind === "cpu" ? "Numero di CPU" :
+                                  kind === "gpu" ? "Numero di GPU" : "Numero di unità";
 }
 
 function currentHardware() {
-  const opt = $("hardware").selectedOptions[0];
   return {
-    use_gpu: opt.dataset.gpu === "1",
-    workers: Math.max(1, parseInt($("workers").value || "1", 10)),
+    hardware: $("hardware").value,
+    count: Math.max(1, parseInt($("workers").value || "1", 10)),
   };
 }
 
@@ -187,16 +205,31 @@ function onAttackStarted(m) {
   mode.textContent = onGpu ? "Attacco REALE su GPU — crivello quadratico in corso" :
                      m.mode === "real" ? "Attacco REALE — fattorizzazione in corso" :
                                           "Attacco STIMATO — chiave troppo grande per il calcolo diretto";
-  const hw = m.estimate.use_gpu ? `${m.estimate.workers}× GPU` : `${m.estimate.workers}× core CPU`;
+  const est = m.estimate, it = itNum;
+  const quantum = m.mode !== "real" && est.model === "quantum";
+  const realQc = quantum && !est.feasible;      // macchina reale: non ha abbastanza qubit
+  const hw = quantum ? est.hardware_label :
+             est.kind === "cpu" ? `${it(est.count)}× ${est.hardware_label}` +
+                                  (est.count > 1 ? ` = ${it(est.workers)} core` : "") :
+                                  `${it(est.count)}× ${est.hardware_label}`;
   $("attackSub").textContent = onGpu
-    ? `Eve lancia CUDA-MPQS sulla ${m.gpu.name}: crivello, algebra lineare, radice quadrata → p·q.`
+    ? `Eve lancia CUDA-MPQS sulla ${shortGpu(m.gpu.name)}: crivello, algebra lineare, radice quadrata → p·q.`
     : m.mode === "real"
     ? "Eve scompone n nei due primi p·q, poi ricostruisce la chiave privata."
-    : `Tempo di parete stimato con ${hw} (modello GNFS).`;
-  $("costYears").textContent = fmtCoreYears(m.estimate.core_years);
+    : realQc
+    ? "Computer quantistico reale: per l'algoritmo di Shor non conta il tempo, contano i qubit " +
+      "(stima Gidney–Ekerå, con correzione d'errore)."
+    : quantum
+    ? "Macchina che oggi non esiste: algoritmo di Shor su un computer quantistico con correzione d'errore " +
+      "(stima Gidney–Ekerå); l'AI decodifica gli errori e ottimizza i circuiti."
+    : `Tempo di parete stimato con ${hw} (modello GNFS: conta solo il numero di unità).` +
+      (est.note ? " " + est.note : "");
+  $("costYears").textContent = quantum
+    ? `≈ ${sci(m.estimate.qubits)} di qubit fisici`
+    : fmtCoreYears(m.estimate.core_years);
   // in un attacco reale conta la macchina vera, non quella scelta per la stima
-  $("costHw").textContent = onGpu ? `1× ${m.gpu.name} (reale)` :
-                            m.mode === "real" ? "CPU di questa macchina (reale)" : hw;
+  $("costHw").textContent = onGpu ? `1× ${shortGpu(m.gpu.name)} (CUDA-MPQS)` :
+                            m.mode === "real" ? "CPU · questa macchina (SymPy)" : hw;
   if (onGpu) {
     $("gpuRow").classList.remove("hidden");
     $("gpuLog").classList.remove("hidden");
@@ -211,8 +244,8 @@ function onAttackStarted(m) {
     $("timerLabel").textContent = "tempo reale";
     startRealTimer();
   } else {
-    $("timerLabel").textContent = "tempo stimato";
-    $("timer").textContent = m.estimate.human;
+    $("timerLabel").textContent = realQc ? "qubit disponibili" : "tempo stimato";
+    $("timer").textContent = realQc ? it(est.available_qubits) : est.human;
   }
 }
 
@@ -227,7 +260,7 @@ function onAttackProgress(m) {
   const s = m.sieve;
   // barra: avanzamento vero durante il crivello, piena (a strisce) nelle altre fasi
   $("bar").style.width = s ? s.pct.toFixed(1) + "%" : "100%";
-  const it = (x) => Math.round(x).toLocaleString("it-IT");
+  const it = itNum;
   $("gpuLog").textContent = [
     m.stage && `fase: ${m.stage}`,
     s && `${it(s.rels)} / ${it(s.target)} relazioni`,
@@ -277,7 +310,7 @@ function onAttackDone(m) {
       $("accelerate").disabled = true;
       reveal.className = "reveal-body fail";
       reveal.innerHTML = `🛡️ ${escapeHtml(m.note)}`;
-      setStatus("Chiave sicura: " + m.estimate_human + ". Dati illeggibili.", "ok");
+      setStatus(m.status || ("Chiave sicura: " + m.estimate_human + ". Dati illeggibili."), "ok");
     }
     return;
   }
@@ -339,6 +372,8 @@ function humanizeJS(sec) {
   if (v >= 10) return v.toFixed(1) + " " + name;
   return v.toFixed(2) + " " + name;
 }
+// intero con separatore delle migliaia italiano: 1121 -> "1.121"
+function itNum(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function sci(x) {
   if (x < 1e3) return x.toFixed(1);
   if (x < 1e6) return (x/1e3).toFixed(1) + " mila";

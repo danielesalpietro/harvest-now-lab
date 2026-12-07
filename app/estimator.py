@@ -56,6 +56,30 @@ def _gpu_core_years_per_year() -> float:
 _GPU_EQUIV = _gpu_core_years_per_year()                  # ~ quante CPU vale 1 GPU
 
 
+# --- modello quantistico (ipotetico, solo didattico) ------------------------ #
+# Ancora: Gidney & Ekerå, "How to factor 2048 bit RSA integers in 8 hours using
+# 20 million noisy qubits" (Quantum 5, 433, 2021). Algoritmo di Shor con
+# correzione d'errore a codice di superficie. NESSUNA macchina simile esiste oggi.
+# La profondità di misura del loro circuito cresce come 500·n² + n²·lg n: la
+# usiamo per scalare il tempo; i qubit fisici li scaliamo linearmente in n.
+_Q_REF_BITS = 2048
+_Q_REF_SECONDS = 8.0 * 3600
+_Q_REF_PHYSICAL_QUBITS = 20e6
+
+
+def _q_depth(bits: int) -> float:
+    n = float(bits)
+    return 500.0 * n * n + n * n * math.log2(n)
+
+
+def quantum_seconds(bits: int) -> float:
+    return _Q_REF_SECONDS * _q_depth(bits) / _q_depth(_Q_REF_BITS)
+
+
+def quantum_physical_qubits(bits: int) -> float:
+    return _Q_REF_PHYSICAL_QUBITS * bits / _Q_REF_BITS
+
+
 @dataclass
 class Estimate:
     bits: int
@@ -67,16 +91,41 @@ class Estimate:
     human: str
     beyond_universe: bool
     gpu_equiv_per_device: float
+    model: str = "gnfs"                    # "gnfs" (classico) | "quantum" (Shor)
+    qubits: float = 0.0                    # qubit fisici richiesti (solo modello quantistico)
+    available_qubits: float = 0.0          # qubit della macchina scelta (0 = ipotetica, bastano)
+    feasible: bool = True                  # False: la macchina quantistica non ha abbastanza qubit
 
 
-def estimate(bits: int, use_gpu: bool, workers: int) -> Estimate:
+def estimate(bits: int, use_gpu: bool, workers: int, model: str = "gnfs",
+             available_qubits: float = 0.0) -> Estimate:
     """
     Stima il tempo di parete per fattorizzare una chiave di 'bits' bit.
       use_gpu=False : 'workers' = numero di core CPU.
       use_gpu=True  : 'workers' = numero di GPU.
+      model="quantum": algoritmo di Shor; 'workers' è ignorato. Con
+          'available_qubits' > 0 (macchina reale) l'attacco è fattibile solo se
+          i qubit bastano; con 0 la macchina è ipotetica e li ha tutti.
     """
     workers = max(1, int(workers))
     total = cpu_core_years(bits)
+
+    if model == "quantum":
+        wall_seconds = quantum_seconds(bits)
+        needed = quantum_physical_qubits(bits)
+        return Estimate(
+            bits=bits, use_gpu=False, workers=1,
+            total_cpu_core_years=total,
+            throughput_core_years_per_year=0.0,
+            wall_seconds=wall_seconds,
+            human=humanize(wall_seconds),
+            beyond_universe=False,
+            gpu_equiv_per_device=_GPU_EQUIV,
+            model="quantum",
+            qubits=needed,
+            available_qubits=float(available_qubits),
+            feasible=available_qubits <= 0 or available_qubits >= needed,
+        )
 
     if use_gpu:
         throughput = workers * _GPU_EQUIV       # core-anni/anno
@@ -158,15 +207,80 @@ def _sci(x: float) -> str:
     return f"{mant:.1f}×10^{exp}"
 
 
-# presets di "macchina" per la tendina dell'hardware
+# --------------------------------------------------------------------------- #
+#  Catalogo dell'hardware simulato (tendina "Hardware dell'attaccante")
+# --------------------------------------------------------------------------- #
+# SEMPLIFICAZIONE DICHIARATA: i modelli si distinguono solo per NUMERO DI UNITÀ.
+#   * CPU: ogni core vale 1 core dell'ancora RSA-768 (qualunque marca o anno);
+#   * GPU: ogni scheda vale 1 GPU dell'ancora RSA-896 (qualunque modello);
+#   * QC : conta il numero di qubit fisici dichiarato dal costruttore.
+# Non esistono misure pubbliche di fattorizzazione per ogni modello, quindi non
+# inventiamo velocità relative. 'count' è il numero di unità proposto di default.
+_NON_CUDA = ("I crivelli GPU pubblici sono scritti per CUDA (NVIDIA): per questo "
+             "acceleratore l'equivalenza con una GPU è puramente ipotetica.")
+
 HARDWARE_PRESETS = {
-    "laptop-4core":      {"label": "Laptop (4 core CPU)",            "use_gpu": False, "workers": 4},
-    "workstation-16core":{"label": "Workstation (16 core CPU)",      "use_gpu": False, "workers": 16},
-    "server-128core":    {"label": "Server (128 core CPU)",          "use_gpu": False, "workers": 128},
-    "gpu-1":             {"label": "1× GPU (RTX PRO 4000)",          "use_gpu": True,  "workers": 1},
-    "gpu-8":             {"label": "8× GPU (nodo singolo)",          "use_gpu": True,  "workers": 8},
-    "gpu-2048":          {"label": "2048× GPU (scenario RSA-896)",   "use_gpu": True,  "workers": 2048},
+    # --- generici --------------------------------------------------------- #
+    "laptop-4core":     {"group": "Generici", "kind": "cpu", "label": "Laptop (4 core)", "cores": 4, "count": 1},
+    "gpu-2048":         {"group": "Generici", "kind": "gpu", "label": "GPU da data center (scenario RSA-896)",
+                         "count": 2048},
+    # --- CPU -------------------------------------------------------------- #
+    "intel-i9-14900k":  {"group": "CPU", "kind": "cpu", "label": "Intel Core i9-14900K (24 core)", "cores": 24, "count": 1},
+    "intel-xeon-6980p": {"group": "CPU", "kind": "cpu", "label": "Intel Xeon 6980P (128 core)", "cores": 128, "count": 1},
+    "amd-ryzen-9950x":  {"group": "CPU", "kind": "cpu", "label": "AMD Ryzen 9 9950X (16 core)", "cores": 16, "count": 1},
+    "amd-epyc-9965":    {"group": "CPU", "kind": "cpu", "label": "AMD EPYC 9965 (192 core)", "cores": 192, "count": 1},
+    "apple-m4-max":     {"group": "CPU", "kind": "cpu", "label": "Apple M4 Max (16 core)", "cores": 16, "count": 1},
+    "ampere-one-192":   {"group": "CPU", "kind": "cpu", "label": "AmpereOne A192-32X (192 core)", "cores": 192, "count": 1},
+    # --- GPU e acceleratori ------------------------------------------------ #
+    "nvidia-rtx-4090":  {"group": "GPU e acceleratori", "kind": "gpu", "label": "NVIDIA RTX 4090", "count": 1},
+    "nvidia-h100":      {"group": "GPU e acceleratori", "kind": "gpu", "label": "NVIDIA H100", "count": 8},
+    "amd-rx-7900xtx":   {"group": "GPU e acceleratori", "kind": "gpu", "label": "AMD Radeon RX 7900 XTX", "count": 1,
+                         "note": _NON_CUDA},
+    "amd-mi300x":       {"group": "GPU e acceleratori", "kind": "gpu", "label": "AMD Instinct MI300X", "count": 8,
+                         "note": _NON_CUDA},
+    "intel-gaudi3":     {"group": "GPU e acceleratori", "kind": "gpu", "label": "Intel Gaudi 3", "count": 8,
+                         "note": "Gaudi 3 è un acceleratore per l'AI, non una GPU generica. " + _NON_CUDA},
+    # --- computer quantistici reali (qubit fisici dichiarati) -------------- #
+    "qc-iqm-radiance":  {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "IQM Radiance 54 · CINECA (54 qubit)", "qubits": 54},
+    "qc-quantinuum":    {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "Quantinuum Helios (98 qubit)", "qubits": 98},
+    "qc-google-willow": {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "Google Willow (105 qubit)", "qubits": 105},
+    "qc-pasqal-140":    {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "Pasqal · atomi neutri (140 qubit)", "qubits": 140},
+    "qc-ibm-heron":     {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "IBM Heron r2 (156 qubit)", "qubits": 156},
+    "qc-ibm-condor":    {"group": "Computer quantistici (reali)", "kind": "qc",
+                         "label": "IBM Condor (1.121 qubit)", "qubits": 1121},
+    # --- ipotetico --------------------------------------------------------- #
+    "ai-qc":            {"group": "Ipotetico", "kind": "qc",
+                         "label": "Ibrido AI + QC (ipotetico · Shor)", "qubits": 0},
 }
+DEFAULT_PRESET = "laptop-4core"
+
+
+def resolve_hardware(key, count=None) -> dict:
+    """Traduce (preset, numero di unità) nei parametri di `estimate`."""
+    preset = HARDWARE_PRESETS.get(str(key), HARDWARE_PRESETS[DEFAULT_PRESET])
+    try:
+        count = int(count) if count is not None else int(preset.get("count", 1))
+    except (TypeError, ValueError):
+        count = int(preset.get("count", 1))
+    count = max(1, min(count, 10_000_000))
+    kind = preset["kind"]
+    if kind == "qc":
+        count = 1                                   # i QC non si sommano
+    return {
+        "label": preset["label"],
+        "kind": kind,
+        "count": count,
+        "use_gpu": kind == "gpu",
+        "workers": count * preset.get("cores", 1) if kind == "cpu" else count,
+        "model": "quantum" if kind == "qc" else "gnfs",
+        "qubits": float(preset.get("qubits", 0)),
+        "note": preset.get("note", ""),
+    }
 
 
 if __name__ == "__main__":
@@ -184,3 +298,15 @@ if __name__ == "__main__":
     rsa896 = estimate(896, use_gpu=True, workers=2048)
     print(f"[check] RSA-768 su 1 core  -> {rsa768.human}  (atteso ~2000 anni)")
     print(f"[check] RSA-896 su 2048 GPU-> {rsa896.human}  (atteso ~10 giorni)")
+    print()
+    print("Ibrido AI + QC ipotetico (Shor, ancora Gidney-Ekerå):")
+    for bits in [512, 1024, 2048, 4096]:
+        q = estimate(bits, use_gpu=False, workers=1, model="quantum")
+        print(f"{bits:>6} {q.human:>16}  ~{q.qubits / 1e6:.0f} milioni di qubit fisici")
+    print()
+    print("Catalogo su RSA-2048:")
+    for key in HARDWARE_PRESETS:
+        hw = resolve_hardware(key)
+        e = estimate(2048, hw["use_gpu"], hw["workers"], hw["model"], hw["qubits"])
+        esito = e.human if e.feasible else f"non fattibile: {hw['qubits']:.0f} qubit su ~{e.qubits / 1e6:.0f} milioni"
+        print(f"  {hw['count']:>5}× {hw['label']:<42} {esito}")

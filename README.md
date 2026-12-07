@@ -1,5 +1,7 @@
 # RSA Hybrid Crypto Lab 🔐
 
+🇬🇧 [English version](README_EN.md)
+
 Demo didattica in container Docker: due sistemi (**Alice** e **Bob**) comunicano
 con crittografia **ibrida reale** (RSA per lo scambio chiave + AES-256-GCM per i
 dati), mentre **Eve** intercetta tutto sul filo e prova a rompere RSA *offline*
@@ -67,9 +69,12 @@ Variabili d'ambiente utili (servizio `rsa-lab`):
    - fino a 288 bit, solo nella variante GPU → Eve fattorizza **davvero** sulla
      scheda, con utilizzo, memoria, temperatura e avanzamento del crivello in diretta.
    - oltre → attacco con **stima** e cronometro **virtuale**.
-2. **Hardware dell'attaccante**: dipende dalla chiave. Per gli attacchi reali è
-   la macchina su cui gira la demo (CPU o GPU); per le stime scegli un hardware
-   ipotetico dalla tendina CPU/GPU e il **numero di core/GPU**.
+2. **Hardware dell'attaccante**: dipende dalla chiave.
+   - Attacchi reali: è la macchina su cui gira la demo, ad esempio
+     «1× RTX 2060 (CUDA-MPQS)» oppure «CPU · questa macchina (SymPy)».
+   - Stime: scegli un sistema dal [catalogo simulato](#i-sistemi-simulati)
+     (CPU, GPU e acceleratori, computer quantistici reali, ibrido AI + QC
+     ipotetico) e, per CPU e GPU, il **numero di unità**.
 3. Premi **① Genera chiavi & connetti** → Bob pubblica la chiave, Alice
    incapsula il segreto, l'handshake parte.
 4. Scrivi nella casella di **Alice**: il testo viaggia cifrato in tempo reale,
@@ -77,21 +82,26 @@ Variabili d'ambiente utili (servizio `rsa-lab`):
 5. Premi **② Attacca (Eve)**:
    - chiave piccola → la rompe sul serio e ti mostra `p`, `q`, il tempo reale e
      il messaggio decifrato;
-   - chiave grande → ti mostra il **tempo stimato** (secondi … secoli … × età
-     dell'universo). Se è entro un orizzonte plausibile, **⏩ Simula (accelerato)**
-     comprime l'attesa e rivela cosa otterrebbe Eve; altrimenti i dati restano
-     illeggibili.
+   - chiave grande, hardware classico → ti mostra il **tempo stimato** (secondi …
+     secoli … × età dell'universo). Se è entro un orizzonte plausibile,
+     **⏩ Simula (accelerato)** comprime l'attesa e rivela cosa otterrebbe Eve;
+     altrimenti i dati restano illeggibili;
+   - chiave grande, computer quantistico reale → l'attacco fallisce e ti mostra
+     il **divario di qubit**: quanti ne ha la macchina e quanti ne servirebbero.
 
 ### Prova queste combinazioni
 | Chiave | Hardware | Risultato |
 |--------|----------|-----------|
 | RSA-64 | CPU di questa macchina | rotta in millisecondi, reale |
-| RSA-256 | GPU di questa macchina | rotta in ~20 s su RTX 2060, reale (variante GPU) |
-| RSA-896 | Laptop 4 core | ~20 millenni → al sicuro |
-| RSA-896 | 2048× GPU | **~10 giorni** → cade (come il record reale del 2026) |
-| RSA-1024 | 2048× GPU | ~300 giorni → cade (a caro prezzo) |
-| RSA-2048 | 2048× GPU | ~10⁶ millenni → irraggiungibile |
-| RSA-2048 | Laptop 4 core | ≈ 51.500× l'età dell'universo |
+| RSA-256 | 1× RTX 2060 (CUDA-MPQS) | rotta in ~20 s, reale (variante GPU) |
+| RSA-896 | 1× Laptop (4 core) | ~20 millenni → al sicuro |
+| RSA-896 | 2048× GPU da data center | **~10 giorni** → cade (come il record reale del 2026) |
+| RSA-1024 | 2048× GPU da data center | ~300 giorni → cade (a caro prezzo) |
+| RSA-1024 | 4× AMD EPYC 9965 (768 core) | ~3 millenni → al sicuro |
+| RSA-2048 | 2048× GPU da data center | ~10⁶ millenni → irraggiungibile |
+| RSA-2048 | 1× Laptop (4 core) | ≈ 51.500× l'età dell'universo |
+| RSA-2048 | IBM Condor (1.121 qubit) | qubit insufficienti: ne servono ~20 milioni |
+| RSA-2048 | Ibrido AI + QC (ipotetico) | **~8 ore** con ~20 milioni di qubit → cade, ma la macchina non esiste |
 
 ---
 
@@ -113,14 +123,123 @@ Eve:   registra c e tutti i pacchetti AES. Per leggere deve:
 ## Le stime dei tempi
 
 Modello basato sulla complessità del **General Number Field Sieve**
-`L(N)=exp((64/9)^⅓·(ln N)^⅓·(ln ln N)^⅔)`, ancorato a due fatti reali:
+`L(N)=exp((64/9)^⅓·(ln N)^⅓·(ln ln N)^⅔)` [2], ancorato a due fatti reali:
 
-- **RSA-768** ≈ 2000 core-anni di CPU (fattorizzata nel 2009);
-- **RSA-896** ≈ 56 GPU-anni, cioè ~2048 GPU per ~10 giorni (record di settembre 2026).
+- **RSA-768** ≈ 2000 core-anni di CPU (fattorizzata nel 2009) [3];
+- **RSA-896** ≈ 56 GPU-anni, cioè ~2048 GPU per ~10 giorni (record di settembre 2026) [4].
 
 Sono **ordini di grandezza a scopo illustrativo**, non previsioni esatte. Una
 GPU viene stimata equivalente a ~1450 core CPU per questo tipo di calcolo
 (derivato dall'ancoraggio RSA-896).
+
+> **Nota sull'ancora RSA-896.** I 56 GPU-anni sono il prodotto 2048 GPU × 10
+> giorni, cioè un limite superiore: le fonti secondarie consultate parlano di
+> *fino a* 2048 GPU e di circa 30 GPU-anni complessivi [4]. Con 30 GPU-anni le
+> stime su GPU scenderebbero di circa la metà; gli ordini di grandezza non cambiano.
+
+---
+
+## I sistemi simulati
+
+Il catalogo «Hardware dell'attaccante» serve solo per le **stime**: nessuno di
+questi sistemi viene usato davvero dalla demo. È definito in
+`app/estimator.py` (`HARDWARE_PRESETS`).
+
+**Regola unica del modello: conta solo il numero di unità.**
+
+- **CPU**: ogni core vale un core dell'ancora RSA-768, qualunque sia marca,
+  architettura o anno. I core «performance» ed «efficiency» contano uguale.
+- **GPU e acceleratori**: ogni scheda vale una GPU dell'ancora RSA-896,
+  qualunque sia il modello.
+- **Computer quantistici**: conta il numero di qubit fisici dichiarato dal
+  costruttore.
+
+Non esistono misure pubbliche di fattorizzazione per ciascun modello, quindi la
+demo **non inventa velocità relative** fra marche. Le conseguenze sono dichiarate:
+le stime per le CPU moderne sono pessimistiche (un core del 2025 è più veloce di
+uno del 2009), e due GPU molto diverse danno lo stesso tempo. Le specifiche
+riportate sotto sono informative e non entrano nel calcolo, salvo core e qubit.
+
+### CPU
+
+| Modello | Produttore | Core | Note |
+|---------|------------|------|------|
+| Laptop generico | — | 4 | riferimento «macchina qualunque» |
+| Core i9-14900K | Intel | 24 | 8 P-core + 16 E-core, 32 thread |
+| Xeon 6980P | Intel | 128 | 256 thread, server |
+| Ryzen 9 9950X | AMD | 16 | Zen 5, desktop |
+| EPYC 9965 | AMD | 192 | 384 thread, Zen 5c, server [15] |
+| M4 Max | Apple | 16 | 12 P-core + 4 E-core, ARM |
+| AmpereOne A192-32X | Ampere | 192 | ARM, server [15] |
+
+### GPU e acceleratori
+
+| Modello | Produttore | Memoria | Unità predefinite | Note |
+|---------|------------|---------|-------------------|------|
+| GPU da data center | — | — | 2048 | scenario del record RSA-896 [4] |
+| RTX 4090 | NVIDIA | 24 GB | 1 | CUDA |
+| H100 | NVIDIA | 80 GB HBM3 | 8 | CUDA, data center |
+| Radeon RX 7900 XTX | AMD | 24 GB GDDR6 | 1 | non CUDA |
+| Instinct MI300X | AMD | 192 GB HBM3 | 8 | non CUDA [16] |
+| Gaudi 3 | Intel | 128 GB HBM2e | 8 | acceleratore per AI, non CUDA [17] |
+
+I crivelli GPU pubblici, compreso quello usato da questa demo [5], sono scritti
+per **CUDA**, cioè per schede NVIDIA. Per gli acceleratori AMD e Intel
+l'equivalenza «una scheda = una GPU dell'ancora» è puramente ipotetica, e la
+demo lo segnala al momento dell'attacco. Gaudi 3 inoltre è progettato per
+carichi di AI, non per calcolo generico su interi.
+
+### Computer quantistici reali
+
+| Sistema | Tecnologia | Qubit fisici | Dati dichiarati | Stato | Fonte |
+|---------|------------|--------------|-----------------|-------|-------|
+| IQM Radiance 54 (QPU «NOX») | superconduttori | 54 | integrato con il supercomputer Leonardo | operativo al CINECA di Bologna, inaugurato a giugno 2026 | [9] |
+| Quantinuum Helios | ioni intrappolati ¹³⁷Ba⁺, architettura QCCD | 98 | fedeltà di gate 99,9975% (1 qubit) e 99,921% (2 qubit), connettività tutti-con-tutti | annunciato a novembre 2025 | [10] |
+| Google Willow | superconduttori | 105 | errore medio del gate CZ 0,33%, T1 medio 98 µs | annunciato a dicembre 2024 | [11] |
+| Pasqal | atomi neutri | 140 | sistema consegnato in Italia per l'integrazione con Leonardo | consegnato nel 2026 | [12] |
+| IBM Heron r2 | superconduttori (transmon a frequenza fissa) | 156 | — | in servizio | [13] |
+| IBM Condor | superconduttori | 1.121 | dimostratore di scala, non un sistema di produzione | presentato a dicembre 2023 | [13] |
+
+Dove la colonna «Dati dichiarati» riporta «—» non ho trovato un dato
+verificabile nelle fonti consultate. I qubit sono quelli **fisici e rumorosi**
+dichiarati dai costruttori, verificati sulle fonti il 7 dicembre 2026.
+
+**Perché l'attacco fallisce.** L'algoritmo di Shor [6] richiede qubit *logici*,
+protetti da correzione d'errore; ogni qubit logico costa migliaia di qubit
+fisici. La stima di riferimento [7] assume errore di gate dello 0,1%, ciclo del
+codice di superficie di 1 µs, tempo di reazione di 10 µs e una griglia planare
+con connettività tra primi vicini. Su queste basi:
+
+| Chiave | Qubit fisici necessari (modello) | Tempo (modello) | Divario rispetto a IBM Condor (1.121) |
+|--------|----------------------------------|-----------------|----------------------------------------|
+| RSA-512 | ~5 milioni | ~30 minuti | ~4.500× |
+| RSA-1024 | ~10 milioni | ~2 ore | ~8.900× |
+| RSA-2048 | ~20 milioni | ~8 ore | ~17.800× |
+| RSA-4096 | ~40 milioni | ~1,3 giorni | ~35.700× |
+
+Il numero di qubit sottostima il divario reale: le macchine di oggi non hanno
+ancora la correzione d'errore su questa scala. Per questo la demo, davanti a un
+computer quantistico reale, non mostra un tempo ma i qubit mancanti.
+
+### Il preset «Ibrido AI + QC» (ipotetico)
+
+È lo scenario *harvest now, decrypt later*: Eve registra oggi e decifra quando
+esisterà un computer quantistico abbastanza grande. Il preset **non descrive una
+macchina reale**. Usa l'algoritmo di Shor [6] con la stima di Gidney ed Ekerå [7]:
+
+- tempo scalato con la profondità di misura del loro circuito, `500·n² + n²·lg n`,
+  ancorata a 8 ore per `n = 2048`;
+- qubit fisici scalati linearmente, ancorati a 20 milioni per `n = 2048`.
+
+Entrambe le scalature sono semplificazioni didattiche: l'articolo fornisce stime
+puntuali, non una legge valida per ogni taglia.
+
+Nel sistema ibrido il computer quantistico trova il periodo, mentre la parte
+classica (qui l'«AI») decodifica gli errori in tempo reale e ottimizza i
+circuiti. Il contributo dell'AI **non è quantificato** nel modello. Una stima più
+recente [8] scende sotto il milione di qubit al prezzo di circa una settimana di
+calcolo, con le stesse ipotesi fisiche: l'ordine di grandezza resta lontano
+dalle macchine di oggi.
 
 ---
 
@@ -128,6 +247,8 @@ GPU viene stimata equivalente a ~1450 core CPU per questo tipo di calcolo
 
 ```
 rsa-demo/
+├── README.md              # questo file
+├── README_EN.md           # versione inglese
 ├── docker-compose.yml
 ├── docker-compose.gpu.yml # override per la variante GPU
 ├── Dockerfile
@@ -136,7 +257,7 @@ rsa-demo/
 └── app/
     ├── crypto_engine.py   # RSA keygen, ibrido RSA+AES, fattorizzazione reale (CPU)
     ├── gpu_engine.py      # fattorizzazione reale su GPU (CUDA-MPQS) + telemetria
-    ├── estimator.py       # modello GNFS, CPU/GPU, durate leggibili
+    ├── estimator.py       # modello GNFS e Shor, catalogo hardware, durate leggibili
     ├── server.py          # FastAPI: handshake, relay WebSocket, attacco
     └── static/            # UI (index.html, app.js, style.css)
 ```
@@ -144,21 +265,98 @@ rsa-demo/
 I moduli sono autotestabili:
 ```bash
 python -m app.crypto_engine   # flusso ibrido + attacco su chiave giocattolo
-python -m app.estimator       # tabella dei tempi + controllo ancore
+python -m app.estimator       # tabella dei tempi, controllo ancore, catalogo su RSA-2048
 ```
 
 ## Fattorizzazione "vera" delle chiavi grandi
 
 La demo fattorizza sul serio le chiavi piccole con `sympy` (CPU) e, nella
-variante GPU, quelle fino a 288 bit con **CUDA-MPQS**, un crivello quadratico
-(LGPL-3.0, Heinrichs e Januszewski, Università di Paderborn) compilato
-nell'immagine da sorgente. Il crivello quadratico è il metodo giusto fino a
-~100 cifre; oltre vince il Number Field Sieve.
+variante GPU, quelle fino a 288 bit con **CUDA-MPQS** [5], un crivello
+quadratico (LGPL-3.0, Heinrichs e Januszewski, Università di Paderborn)
+compilato nell'immagine da sorgente. Il crivello quadratico è il metodo giusto
+fino a ~100 cifre; oltre vince il Number Field Sieve.
 
 Per rompere davvero una RSA-512 nel tuo lab servono strumenti specializzati:
 **CADO-NFS** (CPU) o il port GPU sperimentale apparso nel 2026. Non sono inclusi
 nell'immagine per tenerla leggera; il punto qui è capire *il meccanismo e i
 tempi*, non macinare numeri per ore.
+
+---
+
+## Bibliografia e fonti
+
+### Crittografia e fattorizzazione classica
+
+1. R. L. Rivest, A. Shamir, L. Adleman, *A Method for Obtaining Digital
+   Signatures and Public-Key Cryptosystems*, Communications of the ACM 21(2),
+   1978, pp. 120–126.
+2. A. K. Lenstra, H. W. Lenstra Jr. (a cura di), *The Development of the Number
+   Field Sieve*, Lecture Notes in Mathematics 1554, Springer, 1993.
+3. T. Kleinjung et al., *Factorization of a 768-bit RSA modulus*, CRYPTO 2010,
+   LNCS 6223, pp. 333–350. [ePrint 2010/006](https://eprint.iacr.org/2010/006).
+   Fonte dell'ancora RSA-768 (circa 2000 anni su un singolo core).
+4. Fattorizzazione di RSA-896 (19 settembre 2026) con un port GPU di CADO-NFS:
+   [Integer factorization records](https://en.wikipedia.org/wiki/Integer_factorization_records)
+   (Wikipedia). I dettagli sul costo (fino a 2048 GPU, circa 30 GPU-anni)
+   provengono da fonti secondarie; la fonte primaria non è stata verificata.
+5. C. Heinrichs, F. Januszewski, *CUDA-MPQS: A GPU-Resident Self-Initializing
+   Quadratic Sieve, and the Factorization of RSA-155*,
+   [arXiv:2610.07126](https://arxiv.org/abs/2610.07126), 2026. Codice:
+   [github.com/drjanosch42/cuda-mpqs](https://github.com/drjanosch42/cuda-mpqs)
+   (LGPL-3.0). È il crivello usato dalla variante GPU.
+
+### Fattorizzazione quantistica
+
+6. P. W. Shor, *Polynomial-Time Algorithms for Prime Factorization and Discrete
+   Logarithms on a Quantum Computer*, SIAM Journal on Computing 26(5), 1997,
+   pp. 1484–1509.
+7. C. Gidney, M. Ekerå, *How to factor 2048 bit RSA integers in 8 hours using
+   20 million noisy qubits*, Quantum 5, 433, 2021.
+   [arXiv:1905.09749](https://arxiv.org/abs/1905.09749). Fonte del modello
+   quantistico della demo.
+8. C. Gidney, *How to factor 2048 bit RSA integers with less than a million
+   noisy qubits*, [arXiv:2505.15917](https://arxiv.org/abs/2505.15917), 2025.
+
+### Sistemi quantistici del catalogo
+
+9. IQM Radiance 54 al CINECA:
+   [annuncio dell'accordo, marzo 2025](https://www.businesswire.com/news/home/20250317715500/en/Cineca-to-House-Italys-Most-Powerful-Quantum-Computer-IQM-Radiance-54);
+   [entrata in servizio](https://quantumcomputingreport.com/iqm-radiance-54-superconducting-quantum-computer-goes-live-at-cineca-in-italy/amp/)
+   (Quantum Computing Report).
+10. Quantinuum Helios: *Helios: A 98-qubit trapped-ion quantum computer*,
+    [arXiv:2511.05465](https://arxiv.org/abs/2511.05465), 2025;
+    [annuncio di Quantinuum](https://quantinuum.com/blog/introducing-helios-the-most-accurate-quantum-computer-in-the-world).
+11. Google Willow:
+    [scheda tecnica](https://quantumai.google/static/site-assets/downloads/willow-spec-sheet.pdf);
+    [annuncio di Google](https://blog.google/technology/research/google-willow-quantum-chip/),
+    dicembre 2024.
+12. Pasqal, risultati del primo semestre 2026 (sistema da 140 qubit consegnato
+    in Italia): [The Quantum Insider](https://thequantuminsider.com/2026/09/24/pasqal-first-half-2026-financial-results/).
+13. IBM Heron e Condor:
+    [panoramica di Tom's Hardware](https://www.tomshardware.com/tech-industry/quantum-computing/the-future-of-quantum-computing-the-tech-companies-and-roadmaps-that-map-out-a-coherent-quantum-future);
+    [confronto dei benchmark dei produttori](https://postquantum.com/quantum-computing/quantum-computing-metrics-vendor-benchmarks/)
+    (PostQuantum).
+
+### Contromisure
+
+14. NIST, *FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism
+    Standard*, agosto 2024. Per approfondire la risposta allo scenario
+    *harvest now, decrypt later*: la crittografia post-quantistica.
+
+### Hardware classico del catalogo
+
+15. Numero di core di AMD EPYC 9965 e AmpereOne A192-32X:
+    [confronto di Phoronix](https://phoronix.com/review/amd-epyc-9965-ampereone);
+    [pagina AMD EPYC](https://www.amd.com/en/products/processors/server/epyc/data-center-cloud-ai.html).
+16. AMD Instinct MI300X:
+    [scheda tecnica AMD](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf).
+17. Intel Gaudi 3 (128 GB):
+    [articolo di TechRadar](https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram).
+
+Le voci 1, 2, 6 e 14 sono riferimenti bibliografici standard, citati senza
+collegamento. I dati delle altre voci sono stati letti sulle pagine indicate il
+7 dicembre 2026; core e memoria delle altre CPU e GPU provengono da tabelle di
+benchmark e aggregatori di specifiche, non dalle schede dei produttori.
 
 ---
 
