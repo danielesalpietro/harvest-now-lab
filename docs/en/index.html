@@ -22,6 +22,7 @@
     <a href="#measurements">Measurements</a>
     <a href="#estimates">Estimates</a>
     <a href="#quantum">Quantum</a>
+    <a href="#p256">P-256</a>
     <a href="#limits">Limits</a>
     <a href="#try-it">Try it</a>
     <a href="#sources">Sources</a>
@@ -67,6 +68,10 @@
     classical means. The quantum threat is real in principle and distant in numbers, and it
     is exactly that distance that makes the scenario in the title sensible: whoever
     intercepts today can afford to wait.</p>
+  <p>This map holds for known attacks. In December 2026 Anthropic and OpenAI announced
+    mathematical weaknesses, found with AI, in cryptosystems in use, and browsers are
+    dropping the P-256 curve: <a href="#p256">section 6</a> explains why an advance in
+    mathematics can arrive before the qubits do.</p>
 </section>
 
 <section id="scenario">
@@ -224,8 +229,67 @@
     is enough. The answer is post-quantum cryptography, which is already standardised.</p>
 </section>
 
+<section id="p256">
+  <h2><span class="n">6</span>Beyond quantum: P-256 and AI</h2>
+  <p class="sub">The demo stages a single route to Eve's recordings, the quantum computer. In
+    December 2026 a second one emerged that needs no qubits: a mathematical discovery that
+    weakens the algorithm.</p>
+
+  <h3>What happened, 3–5 December 2026</h3>
+  <ul class="plain">
+    <li><strong>Anthropic and OpenAI</strong> state that they each found, while testing
+      unreleased models, weaknesses in the mathematics of cryptosystems in use, not in their
+      implementations. NIST's post-quantum standards are not affected [21].</li>
+    <li><strong>The algorithms have not been named</strong>, but the signs point to the
+      <strong>P-256</strong> curve. Schneier reports that a reliable source considers it
+      broken, without details [22]. Mozilla believes at least one widely deployed asymmetric
+      cryptosystem could be within reach of well-resourced state actors [23].</li>
+    <li><strong>Browsers are changing their rules.</strong> From 15 March 2027 Chrome and Edge
+      will stop trusting chains with ECDSA P-256 CA keys [24][25]; Windows removes P-256
+      roots on 23 February 2027 [26].</li>
+    <li><strong>The ecosystem is speeding up.</strong> NIST announces a more aggressive
+      deprecation timeline [27], Cloudflare moves its full transition from 2029 to 2027 [28],
+      and 43% of certificates issued this spring use P-256 keys [30].</li>
+  </ul>
+
+  <h3>The first wave, in the first half of 2027</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>When</th><th>Who</th><th>What</th><th>Protects</th></tr></thead>
+      <tbody>
+        <tr><th>early February 2027</th><td>Let's Encrypt</td><td>Merkle Tree Certificates with ML-DSA [29]</td><td>authentication</td></tr>
+        <tr><th>23 February 2027</th><td>Windows</td><td>ECDSA P-256 roots removed [26]</td><td>authentication</td></tr>
+        <tr><th>15 March 2027</th><td>Chrome, Edge</td><td>ECDSA P-256 CAs no longer trusted [24][25]</td><td>authentication</td></tr>
+        <tr><th>first half of 2027</th><td>Anthropic, OpenAI</td><td>PQC migration of their own systems [21]</td><td>both</td></tr>
+        <tr><th>end of 2027</th><td>Cloudflare</td><td>full transition, was 2029 [28]</td><td>both</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><b>Table 3.</b> Deadlines announced between 3 and 5 December 2026.</p>
+  <p>Almost all deadlines concern certificates and signatures, that is, authentication. A
+    forged signature lets an attacker impersonate a site while the connection is live:
+    changing the CAs closes that door from then on. A broken key exchange, by contrast, is
+    <strong>retroactive</strong>: traffic Eve recorded with a classical exchange, such as
+    ECDHE on P-256, stays exposed even after the migration. Only an exchange with ML-KEM
+    already active at the time of recording protects it, and according to Cloudflare 73% of
+    human connections to its network already use one [28]. For data that must stay
+    confidential for a long time, the date that matters is ML-KEM's, not the certificates'.</p>
+
+  <h3>What changes for the scenario</h3>
+  <p>The tables on this page say when a key falls to brute force, classical or quantum, with
+    the algorithms public in December 2026. They cannot predict an advance in mathematics: if
+    the algorithm weakens, the traffic Eve has already recorded becomes readable without
+    waiting for any machine. Nothing announced explicitly concerns RSA, and the demo does not
+    simulate attacks on P-256 because costs and times are not public.</p>
+  <p>The answer stays the same; the urgency changes. Post-quantum cryptography protects
+    against both routes, and hybrid key exchanges such as X25519 + ML-KEM stay secure as long
+    as at least one of the two components holds.</p>
+  <p class="note">Primary sources checked on 9 December 2026. No public break of P-256 has been
+    demonstrated so far [30].</p>
+</section>
+
 <section id="limits">
-  <h2><span class="n">6</span>What the model does not say</h2>
+  <h2><span class="n">7</span>What the model does not say</h2>
   <p class="sub">The estimates are orders of magnitude for illustration. These
     simplifications are deliberate and should be kept in mind.</p>
   <ul class="plain">
@@ -248,7 +312,7 @@
 </section>
 
 <section id="try-it">
-  <h2><span class="n">7</span>Try it</h2>
+  <h2><span class="n">8</span>Try it</h2>
   <p class="sub">You need Docker. The base version runs anywhere; the GPU one needs an NVIDIA
     card and downloads about 4 GB on the first build.</p>
   <pre><code>git clone https://github.com/danielesalpietro/harvest-now-lab
@@ -261,7 +325,7 @@ docker compose up --build</code></pre>
 </section>
 
 <section id="sources">
-  <h2><span class="n">8</span>Bibliography and sources</h2>
+  <h2><span class="n">9</span>Bibliography and sources</h2>
   <ol class="refs">
     <li>R. L. Rivest, A. Shamir, L. Adleman, <cite>A Method for Obtaining Digital Signatures and Public-Key Cryptosystems</cite>, Communications of the ACM 21(2), 1978.</li>
     <li>A. K. Lenstra, H. W. Lenstra Jr. (eds.), <cite>The Development of the Number Field Sieve</cite>, Lecture Notes in Mathematics 1554, Springer, 1993.</li>
@@ -281,6 +345,16 @@ docker compose up --build</code></pre>
     <li>AMD Instinct MI300X: <a href="https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf">data sheet</a>.</li>
     <li>Intel Gaudi 3: <a href="https://www.techradar.com/pro/intel-has-a-new-rival-to-nvidias-uber-popular-h100-ai-gpu-meet-gaudi3-with-a-whopping-128gb-ram">TechRadar article</a>.</li>
     <li>TOP500, <a href="https://top500.org/lists/top500/list/2026/11/">November 2026 list</a>, 68th edition.</li>
+    <li value="21">Anthropic and OpenAI, <cite>Joint statement on recent advances in cryptography</cite>, 5 December 2026: <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic</a>, <a href="https://openai.com/index/joint-statement-recent-advances-cryptography/">OpenAI</a>.</li>
+    <li>B. Schneier, <a href="https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html"><cite>NSA Urging Rapid Transition to Post-Quantum Cryptography</cite></a>, 3 December 2026.</li>
+    <li>Mozilla, <a href="https://blog.mozilla.org/en/mozilla/post-quantum-transition/"><cite>Accelerating our post-quantum transition</cite></a>, 3 December 2026.</li>
+    <li>Google, <a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/"><cite>Keeping HTTPS Connections Safe in Chrome</cite></a>, 3 December 2026.</li>
+    <li>Microsoft, <a href="https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/"><cite>Post-quantum certificate changes coming to Microsoft Edge</cite></a>, 4 December 2026.</li>
+    <li>Microsoft Trusted Root Program, <a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">announcements</a>, entry of 4 December 2026.</li>
+    <li>NIST, <a href="https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security"><cite>Statement on Implications of Recent Research on Cryptographic Security</cite></a>, 3 December 2026.</li>
+    <li>Cloudflare, <a href="https://blog.cloudflare.com/project-quantum-leap/"><cite>Cloudflare will be fully post-quantum in 2027</cite></a>, 3 December 2026.</li>
+    <li>Let's Encrypt, <a href="https://letsencrypt.org/2026/12/03/crypto-algorithms.html"><cite>Cryptographic Algorithm Plans and Recommendations</cite></a>, 3 December 2026.</li>
+    <li>Bitsight, <a href="https://www.bitsight.com/blog/is-nist-p-256-elliptic-curve-broken"><cite>No Fire Yet, but Plenty of Smoke Around NIST's P-256 Elliptic Curve</cite></a>, 4 December 2026.</li>
   </ol>
   <p class="note">The numbering matches the
     <a href="https://github.com/danielesalpietro/harvest-now-lab/blob/main/README_EN.md#bibliography-and-sources">README</a>,

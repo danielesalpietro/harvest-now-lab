@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- New section on P-256 and AI-assisted cryptanalysis (December 2026) in both
+  READMEs and on both landing pages: what Anthropic, OpenAI, browser vendors,
+  NIST and others announced, and why a mathematical advance can make recorded
+  traffic readable before any quantum computer exists. Sources 21–30 added to
+  the bibliography, checked against the primary pages on 9 December 2026.
+- A timeline of the first-half-2027 deadlines, separating authentication
+  (certificates, not retroactive) from confidentiality (key exchange,
+  retroactive for recorded traffic).
+- The landing-page summary now says that the risk map holds for known attacks.
+
 ## 1.0.0
 
 First public release of the RSA Hybrid Crypto Lab, an educational "harvest now,
