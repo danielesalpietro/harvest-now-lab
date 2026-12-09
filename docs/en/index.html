@@ -252,6 +252,29 @@
       and 43% of certificates issued this spring use P-256 keys [30].</li>
   </ul>
 
+  <h3>The first wave, in the first half of 2027</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>When</th><th>Who</th><th>What</th><th>Protects</th></tr></thead>
+      <tbody>
+        <tr><th>early February 2027</th><td>Let's Encrypt</td><td>Merkle Tree Certificates with ML-DSA [29]</td><td>authentication</td></tr>
+        <tr><th>23 February 2027</th><td>Windows</td><td>ECDSA P-256 roots removed [26]</td><td>authentication</td></tr>
+        <tr><th>15 March 2027</th><td>Chrome, Edge</td><td>ECDSA P-256 CAs no longer trusted [24][25]</td><td>authentication</td></tr>
+        <tr><th>first half of 2027</th><td>Anthropic, OpenAI</td><td>PQC migration of their own systems [21]</td><td>both</td></tr>
+        <tr><th>end of 2027</th><td>Cloudflare</td><td>full transition, was 2029 [28]</td><td>both</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><b>Table 3.</b> Deadlines announced between 3 and 5 December 2026.</p>
+  <p>Almost all deadlines concern certificates and signatures, that is, authentication. A
+    forged signature lets an attacker impersonate a site while the connection is live:
+    changing the CAs closes that door from then on. A broken key exchange, by contrast, is
+    <strong>retroactive</strong>: traffic Eve recorded with a classical exchange, such as
+    ECDHE on P-256, stays exposed even after the migration. Only an exchange with ML-KEM
+    already active at the time of recording protects it, and according to Cloudflare 73% of
+    human connections to its network already use one [28]. For data that must stay
+    confidential for a long time, the date that matters is ML-KEM's, not the certificates'.</p>
+
   <h3>What changes for the scenario</h3>
   <p>The tables on this page say when a key falls to brute force, classical or quantum, with
     the algorithms public in December 2026. They cannot predict an advance in mathematics: if

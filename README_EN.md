@@ -384,6 +384,33 @@ algorithm itself.
   and 3072-bit RSA [29]. According to Bitsight, 43% of 100 million certificates
   issued in April and May 2026 use P-256 keys [30].
 
+### The first wave: first half of 2027
+
+| When | Who | What | Protects |
+|------|-----|------|----------|
+| early February 2027 | Let's Encrypt | target for Merkle Tree Certificates with ML-DSA [29] | authentication |
+| 23 February 2027 | Windows | removes trust in ECDSA P-256 roots [26] | authentication |
+| 15 March 2027 | Chrome, Edge | stop trusting chains with ECDSA P-256 CA keys [24][25] | authentication |
+| first half of 2027 | Anthropic, OpenAI | PQC migration of their own systems [21] | both |
+| end of 2027 | Cloudflare | full post-quantum transition, brought forward from 2029 [28] | both |
+
+Most deadlines concern **certificates and signatures**, that is,
+authentication. The distinction matters for the demo's scenario:
+
+- **A forged signature is not retroactive.** It lets an attacker impersonate a
+  site while the connection is live. Changing the CAs closes that door from
+  then on, and connections that already happened cannot be impersonated after
+  the fact.
+- **A broken key exchange is retroactive.** Traffic recorded today with a
+  classical key exchange (for example ECDHE on P-256) stays exposed even after
+  the migration: this is exactly Eve's case. Only a post-quantum or hybrid key
+  exchange with ML-KEM, already active **at the time of recording**, protects
+  it. According to Cloudflare, 73% of human connections to its network already
+  use one [28].
+
+For data that must stay confidential for years, then, the date that matters is
+when ML-KEM was switched on, not when the certificates are changed.
+
 ### What changes for the demo's scenario
 
 - **"Harvest now, decrypt later" is not only about qubits.** The demo's tables

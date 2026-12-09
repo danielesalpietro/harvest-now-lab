@@ -382,6 +382,33 @@ una scoperta matematica che indebolisce l'algoritmo stesso.
   100 milioni di certificati emessi tra aprile e maggio 2026 usa chiavi P-256
   [30].
 
+### La prima ondata: primo semestre 2027
+
+| Quando | Chi | Che cosa | Protegge |
+|--------|-----|----------|----------|
+| inizio febbraio 2027 | Let's Encrypt | obiettivo per i certificati Merkle Tree con ML-DSA [29] | autenticazione |
+| 23 febbraio 2027 | Windows | rimozione della fiducia nelle root ECDSA P-256 [26] | autenticazione |
+| 15 marzo 2027 | Chrome, Edge | stop alle catene con chiavi di CA ECDSA P-256 [24][25] | autenticazione |
+| primo semestre 2027 | Anthropic, OpenAI | migrazione PQC dei propri sistemi [21] | entrambe |
+| fine 2027 | Cloudflare | transizione post-quantistica completa, anticipata dal 2029 [28] | entrambe |
+
+La maggior parte delle scadenze riguarda **certificati e firme**, cioè
+l'autenticazione. La distinzione conta per lo scenario della demo:
+
+- **Una firma falsificata non è retroattiva.** Serve a impersonare un sito
+  mentre la connessione è in corso. Cambiare le CA chiude questa porta da quel
+  momento in poi, e le connessioni già avvenute non si possono impersonare a
+  posteriori.
+- **Uno scambio chiave rotto è retroattivo.** Il traffico registrato oggi con
+  uno scambio chiave classico (ad esempio ECDHE su P-256) resta esposto anche
+  dopo la migrazione: è proprio il caso di Eve. Lo protegge solo uno scambio
+  chiave post-quantistico o ibrido con ML-KEM già attivo **al momento della
+  registrazione**. Secondo Cloudflare il 73% delle connessioni umane verso la sua
+  rete lo usa già [28].
+
+Per i dati che devono restare riservati per anni, la data che conta è quindi
+quella in cui si attiva ML-KEM, non quella in cui si cambiano i certificati.
+
 ### Che cosa cambia per lo scenario della demo
 
 - **«Harvest now, decrypt later» non dipende solo dai qubit.** Le tabelle della

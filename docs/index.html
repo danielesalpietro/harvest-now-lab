@@ -253,6 +253,29 @@
       43% dei certificati emessi in primavera usa chiavi P-256 [30].</li>
   </ul>
 
+  <h3>La prima ondata, nel primo semestre 2027</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Quando</th><th>Chi</th><th>Che cosa</th><th>Protegge</th></tr></thead>
+      <tbody>
+        <tr><th>inizio febbraio 2027</th><td>Let's Encrypt</td><td>certificati Merkle Tree con ML-DSA [29]</td><td>autenticazione</td></tr>
+        <tr><th>23 febbraio 2027</th><td>Windows</td><td>via le root ECDSA P-256 [26]</td><td>autenticazione</td></tr>
+        <tr><th>15 marzo 2027</th><td>Chrome, Edge</td><td>stop alle CA ECDSA P-256 [24][25]</td><td>autenticazione</td></tr>
+        <tr><th>primo semestre 2027</th><td>Anthropic, OpenAI</td><td>migrazione PQC dei propri sistemi [21]</td><td>entrambe</td></tr>
+        <tr><th>fine 2027</th><td>Cloudflare</td><td>transizione completa, era il 2029 [28]</td><td>entrambe</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><b>Tabella 3.</b> Scadenze annunciate tra il 3 e il 5 dicembre 2026.</p>
+  <p>Quasi tutte le scadenze riguardano certificati e firme, cioè l'autenticazione. Una firma
+    falsificata serve a impersonare un sito mentre la connessione è in corso: cambiare le CA
+    chiude questa porta da quel momento in poi. Uno scambio chiave rotto è invece
+    <strong>retroattivo</strong>: il traffico che Eve ha registrato con uno scambio classico,
+    come ECDHE su P-256, resta esposto anche dopo la migrazione. Lo protegge solo uno scambio
+    con ML-KEM già attivo al momento della registrazione, che secondo Cloudflare usa già il
+    73% delle connessioni umane verso la sua rete [28]. Per i dati che devono restare
+    riservati a lungo, la data che conta è quella di ML-KEM, non quella dei certificati.</p>
+
   <h3>Che cosa cambia per lo scenario</h3>
   <p>Le tabelle di questa pagina dicono quando una chiave cade per forza bruta, classica o
     quantistica, con gli algoritmi pubblici a dicembre 2026. Non possono prevedere un
