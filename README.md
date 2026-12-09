@@ -348,6 +348,65 @@ dalle macchine di oggi.
 
 ---
 
+## Oltre il quantistico: P-256 e la crittanalisi con l'AI
+
+La demo mette in scena un solo modo in cui i dati registrati da Eve possono
+diventare leggibili: un computer quantistico abbastanza grande. All'inizio di
+dicembre 2026 è emerso un secondo modo, che **non richiede hardware quantistico**:
+una scoperta matematica che indebolisce l'algoritmo stesso.
+
+### Che cosa è successo (3–5 dicembre 2026)
+
+- **Anthropic e OpenAI**, in una dichiarazione congiunta [21], dicono di aver
+  trovato ciascuna per conto proprio, provando modelli non ancora rilasciati,
+  debolezze nella **matematica** di crittosistemi in uso, non nelle loro
+  implementazioni. Le scoperte non toccano gli standard post-quantistici del
+  NIST. Le due aziende hanno portato al primo semestre 2027 la migrazione PQC
+  dei propri sistemi.
+- **Gli algoritmi colpiti non sono stati resi pubblici.** Gli indizi puntano a
+  **ECDSA/ECDH sulla curva P-256**. Bruce Schneier riferisce di aver saputo da
+  una fonte affidabile che P-256 è stata rotta, senza conoscerne i dettagli
+  [22]. Mozilla ritiene che almeno un crittosistema asimmetrico molto diffuso
+  possa essere ormai alla portata di attori statali con grandi risorse, e
+  ricorda che alcuni componenti di Firefox usano ancora P-256, Curve25519 o
+  RSA-2048 [23].
+- **I browser cambiano le regole.** Dal 15 marzo 2027 Chrome [24] ed Edge [25]
+  smetteranno di fidarsi delle catene di certificati con chiavi di CA ECDSA
+  P-256. Windows toglierà la fiducia alle root P-256 del Trusted Root Program
+  Microsoft il 23 febbraio 2027 [26].
+- **Il resto dell'ecosistema accelera.** Il NIST resta fiducioso nei suoi
+  standard post-quantistici e annuncia un calendario di dismissione più
+  aggressivo per quelli vulnerabili [27]. Cloudflare anticipa la transizione
+  completa dal 2029 al 2027 [28]. Let's Encrypt raccomanda ai client di usare
+  per default ECDSA a 384 bit e RSA a 3072 bit [29]. Secondo Bitsight il 43% di
+  100 milioni di certificati emessi tra aprile e maggio 2026 usa chiavi P-256
+  [30].
+
+### Che cosa cambia per lo scenario della demo
+
+- **«Harvest now, decrypt later» non dipende solo dai qubit.** Le tabelle della
+  demo dicono quando RSA cade per forza bruta, classica o quantistica. Non possono
+  prevedere un progresso matematico: se l'algoritmo si indebolisce, il traffico
+  già registrato da Eve può diventare leggibile prima di qualunque computer
+  quantistico.
+- **Le stime della demo valgono solo per gli attacchi noti.** Le frasi «RSA-2048
+  è irraggiungibile con mezzi classici» vanno lette così: con gli algoritmi di
+  fattorizzazione pubblici a dicembre 2026. Nulla di quanto annunciato riguarda
+  esplicitamente RSA.
+- **La demo non simula attacchi a P-256.** Non esistono dettagli pubblici su
+  costo o tempi, e la demo non inventa numeri: nessun preset e nessuna tendina
+  rappresentano questa minaccia.
+- **La risposta non cambia, cambia l'urgenza.** La crittografia
+  post-quantistica [14] protegge da entrambe le strade. Gli scambi chiave ibridi
+  (ad esempio X25519 + ML-KEM) restano sicuri finché regge almeno una delle due
+  componenti.
+
+Le notizie sono state verificate sulle fonti primarie il 9 dicembre 2026.
+Bitsight stessa sottolinea che nessuna rottura pubblica di P-256 è stata
+dimostrata [30].
+
+---
+
 ## Struttura
 
 ```
@@ -468,9 +527,33 @@ tempi*, non macinare numeri per ore.
     formato dell'indirizzo del proxy, limite di 100 secondi, porte TCP.
 20. GitHub, [Configuring a package's access control and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
+### Crittanalisi con l'AI e P-256 (dicembre 2026)
+
+21. Anthropic e OpenAI, *Joint statement on recent advances in cryptography*,
+    5 dicembre 2026: [Anthropic](https://www.anthropic.com/news/joint-statement-cryptography),
+    [OpenAI](https://openai.com/index/joint-statement-recent-advances-cryptography/).
+22. B. Schneier, [*NSA Urging Rapid Transition to Post-Quantum Cryptography*](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html),
+    3 dicembre 2026 (aggiornamento in fondo al post).
+23. Mozilla, [*Accelerating our post-quantum transition*](https://blog.mozilla.org/en/mozilla/post-quantum-transition/),
+    3 dicembre 2026.
+24. Google, [*Keeping HTTPS Connections Safe in Chrome*](https://blog.google/security/keeping-https-connections-safe-in-chrome/),
+    3 dicembre 2026.
+25. Microsoft, [*Post-quantum certificate changes coming to Microsoft Edge*](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/),
+    4 dicembre 2026.
+26. Microsoft Trusted Root Program, [annunci](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md),
+    voce del 4 dicembre 2026 sulla rimozione delle root ECDSA P-256.
+27. NIST, [*Statement on Implications of Recent Research on Cryptographic Security*](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security),
+    3 dicembre 2026.
+28. Cloudflare, [*Cloudflare will be fully post-quantum in 2027*](https://blog.cloudflare.com/project-quantum-leap/),
+    3 dicembre 2026.
+29. Let's Encrypt, [*Cryptographic Algorithm Plans and Recommendations*](https://letsencrypt.org/2026/12/03/crypto-algorithms.html),
+    3 dicembre 2026.
+30. Bitsight, [*No Fire Yet (as of This Writing), but Plenty of Smoke Around NIST's P-256 Elliptic Curve*](https://www.bitsight.com/blog/is-nist-p-256-elliptic-curve-broken),
+    4 dicembre 2026.
+
 Le voci 1, 2, 6 e 14 sono riferimenti bibliografici standard, citati senza
 collegamento. I dati delle altre voci sono stati letti sulle pagine indicate il
-7 dicembre 2026; core e memoria delle altre CPU e GPU provengono da tabelle di
+7 dicembre 2026, quelli delle voci 21–30 il 9 dicembre 2026; core e memoria delle altre CPU e GPU provengono da tabelle di
 benchmark e aggregatori di specifiche, non dalle schede dei produttori.
 
 ---

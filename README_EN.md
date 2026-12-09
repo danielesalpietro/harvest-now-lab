@@ -353,6 +353,59 @@ machines.
 
 ---
 
+## Beyond quantum: P-256 and AI-assisted cryptanalysis
+
+The demo stages only one way for Eve's recordings to become readable: a large
+enough quantum computer. In early December 2026 a second way came to light, one
+that **needs no quantum hardware**: a mathematical discovery that weakens the
+algorithm itself.
+
+### What happened (3–5 December 2026)
+
+- **Anthropic and OpenAI**, in a joint statement [21], say they each found,
+  while testing unreleased models, weaknesses in the **mathematics** of
+  cryptosystems in use, not in their implementations. The findings do not
+  affect NIST's post-quantum standards. Both companies moved the PQC migration
+  of their own systems to the first half of 2027.
+- **The affected algorithms have not been disclosed.** The signs point to
+  **ECDSA/ECDH on the P-256 curve**. Bruce Schneier reports hearing from a
+  reliable source that P-256 has been broken, without knowing the details [22].
+  Mozilla believes at least one widely deployed asymmetric cryptosystem could
+  now be within reach of well-resourced state actors, and notes that some
+  Firefox components still use P-256, Curve25519 or RSA-2048 [23].
+- **Browsers are changing their rules.** From 15 March 2027 Chrome [24] and
+  Edge [25] will stop trusting certificate chains with ECDSA P-256 CA keys.
+  Windows will remove trust in the P-256 roots of Microsoft's Trusted Root
+  Program on 23 February 2027 [26].
+- **The rest of the ecosystem is speeding up.** NIST remains confident in its
+  post-quantum standards and announces a more aggressive deprecation timeline
+  for the vulnerable ones [27]. Cloudflare moves its full transition from 2029
+  to 2027 [28]. Let's Encrypt recommends that clients default to 384-bit ECDSA
+  and 3072-bit RSA [29]. According to Bitsight, 43% of 100 million certificates
+  issued in April and May 2026 use P-256 keys [30].
+
+### What changes for the demo's scenario
+
+- **"Harvest now, decrypt later" is not only about qubits.** The demo's tables
+  say when RSA falls to brute force, classical or quantum. They cannot predict a
+  mathematical advance: if the algorithm weakens, traffic Eve has already
+  recorded can become readable before any quantum computer exists.
+- **The demo's estimates hold only for known attacks.** Statements such as
+  "RSA-2048 is out of classical reach" should be read as: with the factoring
+  algorithms public in December 2026. Nothing announced explicitly concerns RSA.
+- **The demo does not simulate attacks on P-256.** There are no public details
+  on cost or time, and the demo does not invent numbers: no preset and no menu
+  entry represents this threat.
+- **The answer stays the same; the urgency changes.** Post-quantum
+  cryptography [14] protects against both routes. Hybrid key exchanges (for
+  example X25519 + ML-KEM) stay secure as long as at least one of the two
+  components holds.
+
+The news was checked against the primary sources on 9 December 2026. Bitsight
+itself stresses that no public break of P-256 has been demonstrated [30].
+
+---
+
 ## Layout
 
 ```
@@ -473,9 +526,33 @@ not included in the image, to keep it light; the point here is to understand
     proxy address format, 100-second limit, TCP ports.
 20. GitHub, [Configuring a package's access control and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
+### AI-assisted cryptanalysis and P-256 (December 2026)
+
+21. Anthropic and OpenAI, *Joint statement on recent advances in cryptography*,
+    5 December 2026: [Anthropic](https://www.anthropic.com/news/joint-statement-cryptography),
+    [OpenAI](https://openai.com/index/joint-statement-recent-advances-cryptography/).
+22. B. Schneier, [*NSA Urging Rapid Transition to Post-Quantum Cryptography*](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html),
+    3 December 2026 (update at the end of the post).
+23. Mozilla, [*Accelerating our post-quantum transition*](https://blog.mozilla.org/en/mozilla/post-quantum-transition/),
+    3 December 2026.
+24. Google, [*Keeping HTTPS Connections Safe in Chrome*](https://blog.google/security/keeping-https-connections-safe-in-chrome/),
+    3 December 2026.
+25. Microsoft, [*Post-quantum certificate changes coming to Microsoft Edge*](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/),
+    4 December 2026.
+26. Microsoft Trusted Root Program, [announcements](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md),
+    entry of 4 December 2026 on removing ECDSA P-256 roots.
+27. NIST, [*Statement on Implications of Recent Research on Cryptographic Security*](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security),
+    3 December 2026.
+28. Cloudflare, [*Cloudflare will be fully post-quantum in 2027*](https://blog.cloudflare.com/project-quantum-leap/),
+    3 December 2026.
+29. Let's Encrypt, [*Cryptographic Algorithm Plans and Recommendations*](https://letsencrypt.org/2026/12/03/crypto-algorithms.html),
+    3 December 2026.
+30. Bitsight, [*No Fire Yet (as of This Writing), but Plenty of Smoke Around NIST's P-256 Elliptic Curve*](https://www.bitsight.com/blog/is-nist-p-256-elliptic-curve-broken),
+    4 December 2026.
+
 Entries 1, 2, 6 and 14 are standard bibliographic references, cited without a
 link. The figures in the other entries were read on the linked pages on
-7 December 2026; core counts and memory sizes of the remaining CPUs and GPUs
+7 December 2026, those in entries 21–30 on 9 December 2026; core counts and memory sizes of the remaining CPUs and GPUs
 come from benchmark tables and specification aggregators, not from vendor data
 sheets.
 
